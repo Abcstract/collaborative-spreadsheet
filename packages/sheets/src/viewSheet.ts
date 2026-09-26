@@ -34,7 +34,6 @@ function viewTable(sheet: Sheet): string {
   `;
 }
 
-
 function viewColumnHeaders(columns: string[]): string {
   // TODO: Write a function which outputs a string
   //       containing a series of `<th>` elements, each
@@ -44,7 +43,7 @@ function viewColumnHeaders(columns: string[]): string {
   // example input: columns=["A", "B", "C"]
   // output: "<th>A</th><th>B</th><th>C</th>"
 
-  return ""; // <- replace "" with your value
+  return columns.map((name) => `<th>${escape(name)}</th>`).join("");
 }
 
 function viewColumnNumbers(columns: string[]): string {
@@ -57,7 +56,7 @@ function viewColumnNumbers(columns: string[]): string {
   // example input: columns=["A", "B", "C"]
   // output: "<th>0</th><th>0</th><th>0</th>"
 
-  return ""; // <- replace ""
+  return columns.map((_, i) => `<th>${i}</th>`).join("");
 }
 
 function viewRows(rows: Value[][]): string {
@@ -92,5 +91,17 @@ function viewRows(rows: Value[][]): string {
   //     <td><input value="93.5"></td>
   //   </tr>
 
-  return ""; // <- replace
+  let output: string = "";
+  let rowCounter: number = 0;
+  for (const row of rows) {
+    let builder: string = "<tr>";
+    builder += `<th>${rowCounter}</th>`;
+    rowCounter++;
+    builder += row
+      .map((item) => `<td><input value="${escape(item.toString())}"></td>`)
+      .join("");
+    builder += "</tr>";
+    output += builder;
+  }
+  return output;
 }
