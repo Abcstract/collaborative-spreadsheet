@@ -6,45 +6,37 @@ import {
   Sparse,
   Value,
   WithId,
-  newSheet,
-  parseKey
+  parseKey,
 } from "@poly-sheets/types";
 import { v4 as uuidv4 } from "uuid";
 import { SheetService } from "./interface.ts";
 
 export class InMemorySheetService implements SheetService {
-
   storedSheets: Record<string, Sheet> = {};
 
-  addSheet(
-    sheet: Sheet
-  ): WithId<Sheet> {
-    const id = uuidv4();
+  addSheet(sheet: Sheet): WithId<Sheet> {
+    const id = uuidv4(); //unique string ID for new spreadhseet
     // TODO: declare a variable `stored`. Initialize it
     //       to a new object which contains all properties
     //       from `sheet`, plus an additional `id`
     //
     // const stored: WithId<Sheet> = { ... };
-
+    //creates copy of sheet and adds generated ID
+    const stored: WithId<Sheet> = { ...sheet, id };
     // TODO: add the `stored` object to the `storedSheets`
     //       map with key `id`. Then return `stored`
-
-    // TODO: remove the following line when done:
-    return { ...newSheet(10, 10), id: "not a sheet" };
+    this.storedSheets[id] = stored;
+    //returns stored sheet in map using ID as key
+    return stored;
   }
-
-  getSheetById(
-    id: string,
-    maxRows?: number
-  ): Sheet | undefined {
+  getSheetById(id: string, maxRows?: number): Sheet | undefined {
     // TODO: [Assignment 1] get the sheet from storedSheets
     //
-    const fullSheet = undefined; // <- replace w/ your code
+    const fullSheet = this.storedSheets[id]; //look up spreadsheet using unique ID
 
     return fullSheet;
 
     // ======== Assignment 3 =========
-
 
     // TODO: Implement the following logic:
     //    1. if the sheet was not found or `maxRows` is undefined,
@@ -59,7 +51,7 @@ export class InMemorySheetService implements SheetService {
   getCellsInRange(
     id: string,
     startRow: number = 0,
-    maxRows?: number
+    maxRows?: number,
   ): MoreRows | undefined {
     // ======== Assignment 3 ========
 
@@ -80,27 +72,26 @@ export class InMemorySheetService implements SheetService {
 
     const rows: Value[][] = [];
 
-    return { rows, start : startRow, count: rows.length }
+    return { rows, start: startRow, count: rows.length };
   }
 
-  getCellValue(
-     id: string,
-     ref: AbsoluteReference
-   ): Value | undefined {
-     const sheet = this.storedSheets[id];
-     const { row, column } = ref;
+  getCellValue(id: string, ref: AbsoluteReference): Value | undefined {
+    const sheet = this.storedSheets[id];
+    const { row, column } = ref;
 
-     if (!sheet ||
-       sheet.cells.length <= row ||
-       sheet.cells[row].length <= column)
-       return undefined;
+    if (
+      !sheet ||
+      sheet.cells.length <= row ||
+      sheet.cells[row].length <= column
+    )
+      return undefined;
 
-     return sheet.cells[row][column];
+    return sheet.cells[row][column];
   }
 
   updateSheetValues(
     id: string,
-    patch: Sparse<Value>
+    patch: Sparse<Value>,
   ): Sparse<Value> | undefined {
     // TODO: Declare variable `sheet` and initialize it by
     //       getting the correct sheet from storedSheets
@@ -112,12 +103,11 @@ export class InMemorySheetService implements SheetService {
     // if (!sheet) return sheet;
 
     Object.entries(patch).forEach(([key, value]) => {
-      const {row, column} = parseKey(key as RCKey);
+      const { row, column } = parseKey(key as RCKey);
       // TODO: update the value of the cell addressed
       //       by this key
     });
 
     return patch;
   }
-
 }
