@@ -12,6 +12,7 @@ import { InMemorySheetService } from "sheet-svc";
 //       `compute-svc`
 
 import { readCSV } from "./csv.ts";
+import { viewSheet } from "./viewSheet.ts";
 
 // TODO: [Assignment 2] add this import:
 //
@@ -88,20 +89,23 @@ app.post("/app", (req: Request, res: Response) => {
     // TODO: [Assignment 1] save the sheet in the sheetService
     //       and pass then result to redirectToSheet
     //
-    // const stored = ...;
-    // redirectToSheet(stored);
+    const stored = sheetService.addSheet(sheet);
+    redirectToSheet(stored);
 
   } else {
     readCSV(template as string, templateDir)
       .then((sheet) => {
         // TODO: [Assignment 1] save the sheet and redirect,
         //       as you did above
+        const stored = sheetService.addSheet(sheet);
+        redirectToSheet(stored);
       })
       .catch((err: Error) => {
         // TODO: [Assignment 1] an error occurred. Respond
         //       with an HTTP error status. You may assume
         //       the only possible error is that the file
         //       was not found.
+        res.sendStatus(404);
       });
   }
 
@@ -115,23 +119,28 @@ app.get("/app/:id", (req: Request, res: Response) => {
   // TODO: Declare the variable `id`. Initialize it to the
   //       string which occurred in place of `:id` in the URL.
   //
-  // const id = ...
+  const id = req.params.id as string;
 
   // TODO: Using `id`, get the corresponding sheet from the
   //       sheetService
   //
-  const sheet = undefined; // <- replace with your code
+  const sheet = sheetService.getSheetById(id); // <- replace with your code
 
   // TODO: Check for sheet not found, in
   //       which case send the appropriate error status code
 
+  if (!sheet) {
+    res.sendStatus(404);
+    return;
+  }
+
   // TODO: Render the template to an HTML-formatted 'string'
   //       using 'viewSheet.ts'.
   //
-  // const html = ...;
+  const html = viewSheet(sheet);
 
   // TODO: send the html string as the HTTP response
-
+  res.send(html);
 });
 
 // Start the server
