@@ -14,9 +14,7 @@ import { InMemorySheetService } from "sheet-svc";
 import { readCSV } from "./csv.ts";
 import { viewSheet } from "./viewSheet.ts";
 
-// TODO: [Assignment 2] add this import:
-//
-//   import createRouter from "./api.ts"
+import createRouter from "./api.ts"
 
 // TODO: [Assignment 4] add these imports:
 //
@@ -51,16 +49,9 @@ app.use(express.static(
 ));
 app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
 
-// TODO: [Assignment 2] create a router by calling createRouter.
-//
-// const router = ...;
+const router = createRouter(sheetService);
 
-// TODO: [Assignment 2] Have `app` use `router` to handle
-//       all requests which begin with `/api`. Note that 
-//       this cause the later "app.get("/app/:id..." call
-//       from Assignment 1 to have no effect.
-//
-// app.use( /*   */ );
+app.use("/api", router);
 
 if (useSPA) {
   // Explicitly send public/index.html for /, regardless of STATIC value
@@ -70,8 +61,7 @@ if (useSPA) {
 
   // Send index.html in STATIC directory for any route starting with /app
   app.get(/\/app(.*)/, (req: Request, res: Response) => {
-    // TODO: [Assignment 2] Complete this endpoint, following the
-    //       example above, except use `staticDir` in place of `publicDir`
+    res.sendFile("index.html", { root: staticDir });
   });
 }
 
