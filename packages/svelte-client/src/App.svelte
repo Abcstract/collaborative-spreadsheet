@@ -20,36 +20,21 @@
   // path: /app/:id  --> ["", "app", "#######-####-..."]
   const path = location.pathname.split("/");
 
-  // TODO: [Assignment 2] Declare a variable `sheetId`. Initialize it using
-  //       the $state() rune, and giving it the value of
-  //       `id` from the URL path
-  //
-  // let sheetId = ...
+  let sheetId = $state(path[2])
 
   $effect(() => {
-    // TODO: Use the value of `sheetId` to construct a
-    //       the endpoint URL: /api/sheets/<id>. No
-    //       protocol or hostname required because
-    //       it's the same server we got this page from.
-    //
-    // const url = ...
-    //
-    // TODO: Use fetch() to make the request. That
-    //       returns a Promise<Response> so you will
-    //       need to use .then() (or await) to access
-    //       the Response object.
-    //
-    // fetch(url)
-    //   .then((res: Response) => {
+    const url = `/api/sheets/${sheetId}`;
+    fetch(url)
+      .then((res: Response) => {
+        if (res.statusText == "OK") {
+          return res.json();
+        } else {
+          throw new Error(`Sheet with id ${sheetId} failed to be fetched (${res.status}.`);
 
-    // TODO: Check the status and if it's good (see 'ok'), return
-    //       the body `res.json()`. If the status isn't
-    //       good, throw an Error with a message saying
-    //       that such-and-such-ID sheet failed to be fetched,
-    //       along with the bad HTTP return status.
+        }
 
-    //   })
-    //   .then((json: unknown) => {
+      })
+      .then((json: unknown) => {
 
     // TODO: Construct a Sheet from the JSON body.  Because
     //       class instances cannot be transferred over JSON,
@@ -57,25 +42,21 @@
     //       objects. You may use the function `convertCellValues`
     //       (defined in the <script> below)
     //
-    //     const { cells } = json as { cells: SerializedValue[][] };
-    //     const cellValues = convertCellValues(cells);
+        const { cells } = json as { cells: SerializedValue[][] };
+        const cellValues = convertCellValues(cells);
 
-    // TODO: Create a new sheet from `json`, replacing `cells`
-    //       with `cellValues`. Assign the replace
-    //       to the $state variable `sheet`
-    //
-    //     sheet = ... // new sheet with converted cells
-    //   })
-    //   .catch((err: Error) => {
-    //      error = err.message;
-    //    });
+        sheet = {...(json as Sheet), cells: cellValues}
+      })
+      .catch((err: Error) => {
+         error = err.message;
+       });
 
     // ======== Assignment 3 ========
     //
     // TODO: Modify the above `fetch` call by adding the `limit`
     //       query parameter to the `url`. Use the value of
     //       `ROW_CHUNK_SIZE` as the limit.
-  })
+  });
 
   let wsConnection: Connection | undefined;
 
@@ -112,20 +93,16 @@
     <table class="sticky">
       <thead>
         <tr>
-          <th></th>
-          <!--
-            TODO: [Assignment 2] Use a Svelte {#each} block to generate
-                  a <th> for every column. Put the column's
-                  *number* inside the <th>.
-           -->
+                  <th>X</th>
+                  {#each sheet.columns as column, index}
+                  <th>{index + 1}</th>
+                  {/each}
         </tr>
         <tr>
-          <th></th>
-          <!--
-            TODO: [Assignment 2] Use a Svelte {#each} block to generate
-                  a <th> for every column. Put the column's
-                  *name* inside the <th>.
-           -->
+                  <th>X</th>
+                  {#each sheet.columns as column, index}
+                  <th>{column}</th>
+                  {/each}
         </tr>
       </thead>
       <tbody onchange={ (event: Event) => {
@@ -141,17 +118,6 @@
         //       if `showFormulas` is true.
       }}>
         <!--
-          TODO: [Assignment 2] Use nested {#each} blocks to
-                generates the rows of data. Start each row
-                with a <th> that contains the row number.
-
-                For each cell in a row, DO NOT generate a <td>.
-                Instead, call the Cell component like this:
-
-                <Cell row={r} column={c}
-                  value={sheet.cells[r][c]}
-                  />
-
           TODO: [Assignment 6] add a formula= property to the
                 Cell component instance, like this:
 
@@ -159,10 +125,21 @@
                     ? sheet.formulas[sparseKeyOf({row: r, column: c})]
                     : "" }
         -->
+          {#each sheet.cells as row, r}
+            <tr>
+              <th>{r + 1}</th>
+              {#each row as cell, c}
+                <Cell row={r} column={c}
+                  value={sheet.cells[r][c]}
+                  />
+              {/each}
+            </tr>
+
+          {/each}
       </tbody>
     </table>
     {#if error}
-      <p class="toast"> {error} </p>
+      <p class="toast"> {error}</p>
     {/if}
   </section>
   <footer>
