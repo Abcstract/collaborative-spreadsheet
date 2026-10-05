@@ -26,10 +26,10 @@
     const url = `/api/sheets/${sheetId}`;
     fetch(url)
       .then((res: Response) => {
-        if (res.statusText == "ok") {
+        if (res.statusText == "OK") {
           return res.json();
         } else {
-          throw new Error(`Sheet with id ${sheetId} failed to be fetched (${res.status}).`);
+          throw new Error(`Sheet with id ${sheetId} failed to be fetched (${res.status}.`);
 
         }
 
@@ -139,7 +139,7 @@
       </tbody>
     </table>
     {#if error}
-      <p class="toast"> {error} </p>
+      <p class="toast"> {error}</p>
     {/if}
   </section>
   <footer>
