@@ -93,11 +93,13 @@
     <table class="sticky">
       <thead>
         <tr>
+                  <th>X</th>
                   {#each sheet.columns as column, index}
                   <th>{index + 1}</th>
                   {/each}
         </tr>
         <tr>
+                  <th>X</th>
                   {#each sheet.columns as column, index}
                   <th>{column}</th>
                   {/each}
