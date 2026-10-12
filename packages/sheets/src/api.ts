@@ -20,15 +20,13 @@ function createRouter(
   router.get("/sheets/:id", (req: Request, res: Response) => {
     // ======== Assignment 2 ========
 
-    // TODO: declare the variable `id`. Initialize it to the
-    //       string which occurred in place of `:id` in the URL.
-    //
+    //increment 3 change. reads optional row limit from url 
+    const limit = req.query.limit as string | undefined; 
+
     const id = req.params.id as string; //get spreadsheet Id from :id part of url
 
-    // TODO: declare the variable `sheet`. This will contain
-    //       the data we will send back. Use `svc` to
-    //       find the value of `sheet`
-    const sheet = svc.getSheetById(id);
+    //increment 3 change. retrieves sheet with requested row limit, or all rows 
+    const sheet = svc.getSheetById(id, limit ===undefined ? undefined : parseInt(limit));
 
     // TODO: check the value of `sheet` to determine whether
     //       the `sheetSvc` found the data or not. If
@@ -47,17 +45,7 @@ function createRouter(
     }
 
     // ======== Assignment 3 ========
-
-    // TODO: at the top of the function, declare the variable
-    //       `limit`. Initialize it to the string that was
-    //       passed in as the `?limit=` query parameter, or
-    //       undefined if there was none
-    //
-    // const limit = ...
-
-    // TODO: modify your call to `sheetSvc.get`, adding the
-    //       second parameter if `limit` is defined. (Hint:
-    //       use parseInt to convert a string to a number)
+    //completed above: read limit before retrieving the sheet & pass it to getsheetbyid().
 
     // ======== Assignment 6 ========
 
@@ -73,27 +61,27 @@ function createRouter(
 
   router.get("/sheets/:id/cells", (req: Request, res: Response) => {
     // ======== Assignment 3 ========
-    // TODO: Get the `id` as well as the `limit` and `start`
-    //       query parameters from the Request object
-    //
-    // const id = ...
-    // const { limit, start } = ...
-    // TODO: Define `moreRows` as the result of calling
-    //       the `getCellsInRange` sheet service function with
-    //       the values of `id`, `start`, and `limit`.
-    //       Hint: use parseInt to convert strings to numbers
-    //
-    // const moreRows = ...
-    // TODO: If there was an error (`moreRows` is undefined)
-    //       send an error response. Otherwise, send the
-    //       `moreRows` object as JSON in the body of the reponse
-    // ======== Assignment 6 ========
-    // TODO: As you did above for `sheets/:id`, check for any
-    //       `formulas` in the data from the sheet service. If
-    //       there are any, use `updateFormulas` in the
-    //       ComputeService to calculate the formulas, and then
-    //       `updateCells()` to update moreRows.rows before
-    //       sending it back to the client
+   const id = req.params.id as string; //gets spreadsheet id from url
+
+    //reads optional starting row and row limit from url
+    const { start, limit} = req.query as {
+      start?: string;
+      limit?: string;
+    };
+    //starts at row 0 if start omitted; if not convert to number
+    const startRow = start === undefined ? 0 : parseInt(start);
+
+    //loads all remaining rows if limit ommited; if not convert to number
+    const maxRows = limit === undefined ? undefined : parseInt(limit);
+
+    //gets requested rows and range info from server
+    const moreRows = svc.getCellsInRange(id, startRow, maxRows);
+
+    if (moreRows === undefined){ //sends http 404 if spreadhseet DNE
+      res.status(404).send(`no spreadsheet with ID of ${id}`);
+    } else {
+      res.send(moreRows); //returns requested rows and range info as JSON
+    }
   });
 
   router.patch("/sheets/:id/cells", (req: Request, res: Response) => {
