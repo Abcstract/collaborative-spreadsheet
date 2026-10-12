@@ -108,6 +108,9 @@
       <tbody onchange={ (event: Event) => {
         // TODO: [Assignment 3] handle change events by calling `handleChange`
         //       (see the <script> at end of this file)
+        handleChange(event, sheetId, sheet).catch((err: Error) => {
+          error = err.message;
+        });
 
         // TODO: [Assignment 4] if wsConnection is set, call `wshandleChange`
         //       instead of handleChange
@@ -173,9 +176,10 @@
     MoreRows,
     RCKey,
     Sheet,
+    SerializedValue,
     Sparse
   } from "@poly-sheets/types";
-  import { parseKey, PendingValue } from "@poly-sheets/types";
+  import { parseKey, PendingValue, Value } from "@poly-sheets/types";
 
   // Converts rows of values that were sent as JSON
   // into instances of class Value, which is how we store
@@ -228,84 +232,52 @@
     event: Event,
     sheetId: string,
     sheet: Sheet
-  ): Promise<SheetPatch> {
-    // ======== Assignment 3 ========
+  ): Promise<Sparse<Value>> {
+    const input = event.target as HTMLInputElement;
+    const url = `/api/sheets/${sheetId}/cells`;
 
-    // TODO: Find the `<input>` element which changed to trigger
-    //       this event. Hint: you will find it in the Event object,
-    //       though you will need to use `as HTMLInputElement` to
-    //       convince TypeScript it's actually an <input>
-    //
-    // const input = /* get from event */ as HTMLInputElement;
+    const value = Value.fromUserInput(input.value);
+    const key = input.name as RCKey;
+    const ref: AbsoluteReference = parseKey(key);
 
-    // TODO: Compose the correct URL for our PATCH request
-    //
-    // const url = `/api/...`;
+    const oldValue: Value = sheet.cells[ref.row][ref.column];
 
-    // TODO: Define `value`, the string or number entered by the user.
-    //       This is trickier than it sounds. `input.value` will
-    //       contain the value as a string. But if the user enters
-    //       a number, we want to convert it to a number. Hint:
-    //       the static method Value.fromUserInput can handle
-    //       this conversion for you
-    //
-    //  const value = ...
+    const patch: Sparse<Value> = {
+      [key]: value,
+    } as Sparse<Value>;
 
-    // TODO: Define `key`, which identifies this cell in
-    //       sparse patch format. This is made easier by way
-    //       we named our `<input>` elements. Basically, the
-    //       key is the input's name.
-    //
-    // const key = /* get name from input */ as RCKey;
-
-    // TODO: compute `ref` from the `key`. An AbsoluteReference
-    //       gives us the row and column of the cell.
-    //       We will need this when we update the local state.
-    //       Hint: look at the `parseKey()` function imported above
-    //
-    // const ref: AbsoluteReference = ...
-
-    // TODO: Save the old value of the cell referenced by `ref`.
-    //       We will need this in case the patch fails on the
-    //       server.
-    //
-    // const oldValue: Value = ...
-
-    // TODO: Build the `Sparse<Value>` object, which we
-    //       will send as the body of our request. It will have
-    //       just one entry, mapping `key`: `value`.
-    //
-    // const patch: Sparse<Value> = ...;
-
-    // TODO: Let the user know that their change is pending
-    //       communication with the server. Do this by creating
-    //       a `PendingValue` from `value` and assigning the cell
-    //       referenced by `ref` in `sheet.cells`
-    //
-    // ...
+    sheet.cells[ref.row][ref.column] = new PendingValue(value);
 
     return fetch(url, {
-      // TODO: build the options for the request. Fill in the
-      //       following:
-      //
-      // method: ...,
-      // headers: {
-      //    ...
-      // },
-      // body: ...
-    }).then((res) => {
-      // TODO: check status, return JSON if ok, else throw
-    }).then((json: unknown) => {
-      // TODO: update the value of the one cell in sheet.cells
-      //
-      // ...
-    }).catch((err) => {
-      // TODO: if the request failed, we want to remove
-      //       the value which the user entered, and restore
-      //       `input.value` from `oldValue`
-      //
-      // ...
-      throw err;
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(patch),
     })
+      .then((res) => {
+        if (res.ok) {
+          return res.json();
+        }
+
+        throw new Error(`Cell update failed (${res.status}).`);
+      })
+      .then((json: unknown) => {
+        const result = json as Sparse<SerializedValue>;
+        const updatedValue = Value.fromJSON(result[key]);
+
+        sheet.cells[ref.row][ref.column] = updatedValue;
+        input.value = updatedValue.toString();
+
+        return {
+          [key]: updatedValue,
+        } as Sparse<Value>;
+      })
+      .catch((err) => {
+        sheet.cells[ref.row][ref.column] = oldValue;
+        input.value = oldValue.toString();
+
+        throw err;
+      });
   }
 </script>

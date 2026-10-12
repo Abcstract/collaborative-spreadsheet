@@ -93,19 +93,13 @@ export class InMemorySheetService implements SheetService {
     id: string,
     patch: Sparse<Value>,
   ): Sparse<Value> | undefined {
-    // TODO: Declare variable `sheet` and initialize it by
-    //       getting the correct sheet from storedSheets
-    //
-    // const sheet = ...
-    //
-    // TODO: If the sheet does not exist, return undefined
-    //
-    // if (!sheet) return sheet;
+    const sheet = this.storedSheets[id];
+
+    if (!sheet) return undefined;
 
     Object.entries(patch).forEach(([key, value]) => {
       const { row, column } = parseKey(key as RCKey);
-      // TODO: update the value of the cell addressed
-      //       by this key
+      sheet.cells[row][column] = value;
     });
 
     return patch;

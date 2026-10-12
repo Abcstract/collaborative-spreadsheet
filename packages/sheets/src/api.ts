@@ -1,6 +1,6 @@
 import express, { Request, Response, Router } from "express";
 import { SheetService } from "sheet-svc";
-import { RCKey, Sparse, Value, parseKey } from "@poly-sheets/types";
+import { RCKey, SerializedValue, Sparse, Value, parseKey } from "@poly-sheets/types";
 // TODO: [Assignment 6] add this import:
 //
 // import { ComputeService } from "compute-svc";
@@ -97,6 +97,24 @@ function createRouter(
   });
 
   router.patch("/sheets/:id/cells", (req: Request, res: Response) => {
+    const id = req.params.id as string;
+
+    const body = req.body as Sparse<SerializedValue>;
+    const patch: Sparse<Value> = {};
+
+    Object.entries(body).forEach(([key, value]) => {
+      patch[key as RCKey] = Value.fromJSON(value);
+    });
+
+    const result = svc.updateSheetValues(id, patch);
+
+    if (!result) {
+      res.status(404).send(`no spreadsheet found with ID of ${id}`);
+      return;
+    }
+
+    res.send(result);
+  });
     // ======== Assignment 3 ========
     // TODO: Get the `id` parameter from the Request
     //
