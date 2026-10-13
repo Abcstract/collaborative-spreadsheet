@@ -31,17 +31,16 @@ export class InMemorySheetService implements SheetService {
   }
   getSheetById(id: string, maxRows?: number): Sheet | undefined {
     // TODO: [Assignment 1] get the sheet from storedSheets
-    
+
     const fullSheet = this.storedSheets[id]; //look up spreadsheet using unique ID
     // ======== Assignment 3 =========
-
     //return original result if sheet dne or no row limit was requested
     if (!fullSheet || maxRows === undefined) return fullSheet;
-    
+
     //copies only requested # of rows without modifying stored spreadsheet
-    const limitedCells = fullSheet.cells.slice(0, maxRows); 
+    const limitedCells = fullSheet.cells.slice(0, maxRows);
     //slice creates new array. rows are not actually deleted from stores sheets
-    
+
     //return copy of sheet with fewer cells while keeping nrows.
     return { ...fullSheet, cells: limitedCells };
   }
@@ -54,11 +53,11 @@ export class InMemorySheetService implements SheetService {
     // ======== Assignment 3 ========
     const sheet = this.storedSheets[id]; //looks up spreadsheet using uniqe id.
 
-    if (!sheet) return undefined //undef if no ss exists for provided ID. 
+    if (!sheet) return undefined; //undef if no ss exists for provided ID.
 
-    //calculates ending index, or leavs undef to continue through final row. 
+    //calculates ending index, or leavs undef to continue through final row.
     const endRow = maxRows === undefined ? undefined : startRow + maxRows;
-    
+
     //copies rows beginning at startRow and ending before endRow.
     const rows: Value[][] = sheet.cells.slice(startRow, endRow);
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { newSheet, sparseKeyOf, Value } from "@poly-sheets/types";
+  import { newSheet, sparseKeyOf } from "@poly-sheets/types";
   import { wsHandleChange, wsSubscribeChanges } from "./ws-client.ts";
   import { type Connection } from "./websocket.ts";
   import Cell from "./Cell.svelte";
@@ -14,8 +14,8 @@
   //       whenever the sheet data changes, you must
   //       wrap the expressions with the `$derived()` rune:
   //
-  // let rowsLoaded = $derived( /* code here  */ );
-  // let totalRows = $derived( /*  code here */ );
+  let rowsLoaded = $derived( sheet.cells.length );
+  let totalRows = $derived( sheet.nrows );
 
   // path: /app/:id  --> ["", "app", "#######-####-..."]
   const path = location.pathname.split("/");
@@ -23,10 +23,13 @@
   let sheetId = $state(path[2])
 
   $effect(() => {
-    const url = `/api/sheets/${sheetId}`;
+    const params = new URLSearchParams(location.search);
+    const limit = params.get("limit") ?? String(ROW_CHUNK_SIZE);
+
+    const url = `/api/sheets/${sheetId}?limit=${encodeURIComponent(limit)}`;
     fetch(url)
       .then((res: Response) => {
-        if (res.statusText == "OK") {
+        if (res.ok) {
           return res.json();
         } else {
           throw new Error(`Sheet with id ${sheetId} failed to be fetched (${res.status}.`);
@@ -167,6 +170,24 @@
 
             <button onclick={ /* event handler */ }>Load more</button>
     -->
+
+            <span>
+            {#if rowsLoaded===totalRows}
+            {totalRows} rows
+            {:else}
+            {rowsLoaded}/{totalRows} rows loaded
+            {/if}
+            </span>
+            {#if rowsLoaded !==totalRows}
+            <button onclick={ (event: Event) => {
+              loadMoreRows(sheetId, sheet, ROW_CHUNK_SIZE).catch((err: Error) => {
+                error = err.message;
+              });
+            } }>Load more</button>
+            {/if}
+            
+
+
   </footer>
 </main>
 
@@ -196,38 +217,28 @@
     sheet: Sheet,
     maxRows: number
   ): Promise<MoreRows> {
-    // ======== Assignment 3 ========
-
-    // TODO: compute the path portion and query parameters
-    //       of the URL here, and replace the empty strings
-    //       below:
-
-    const path = ``;
-    const start = ``;
-    const limit = ``;
+    const path = `sheets/${encodeURIComponent(sheetId)}/cells`;
+    const start = `start=${sheet.cells.length}`;
+    const limit = `limit=${maxRows}`;
 
     return fetch(`/api/${path}?${start}&${limit}`)
       .then((res: Response) => {
-        // TODO: check the response status. If it's not
-        //       correct, throw an Error. On success,
-        //       return the body as a JSON object
+        if (!res.ok) {
+          throw new Error(`Sheet with id ${sheetId} failed to be fetched (${res.status}).`);
+        }
+        else {
+          return res.json();
+        }
       })
       .then((json: unknown) => {
-        const { rows, count } = json as {count: number, rows: SerializedValue[][]};
-        // TODO: add the rows to the end of the sheet's cells.
-        //       It's fine (and in fact preferable) if you
-        //       mutate the cells array. As with the $effect you
-        //      wrote above, be sure to convert the row data to Values.
+        const moreRows = json as MoreRows
+        const cellValues = convertCellValues(moreRows.rows);
 
-        // ======== Assignment 6 ========
-        //
-        // TODO: If the json includes `formulas`, merge them with
-        //       the Sparse<string> `sheet.formulas`. DO NOT create
-        //       a new object and assign that to sheet.formulas.
-        //       Hint: look up the Object.assign() JavaScript function.
+        sheet.cells.push(...cellValues);
+
+        return { ...moreRows, rows: cellValues };
       });
   }
-
   function handleChange(
     event: Event,
     sheetId: string,
