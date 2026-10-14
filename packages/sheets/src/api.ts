@@ -112,60 +112,61 @@ function createRouter(
     }
 
     res.send(result);
+
+    // ======== Assignment 3 ========
+    // TODO: Get the `id` parameter from the Request
+    //
+    // const id = ...
+    // TODO: Call the `updateSheetValues` service method
+    //       passing it the sparse data that was in the
+    //       body of the Request. You will need to convert
+    //       any SerializedValues (in JSON) into Values (in memory).
+    //       Save the result so we can check it later.
+    //
+    // const result = ...
+    // TODO: If there was an error (`result` is undefined)
+    //       send an error response. Otherwise, send the
+    //       `result` object as JSON in the body of the reponse
+    // ======== Assignment 6 ========
+    // If the updateSheetValues finds any formulas in the patch,
+    // it separates the formulas from the values and returns an
+    // object of type:
+    //
+    //    { values: Sparse<Value>, formulas: Sparse<string> }
+    //
+    // When this happens, you will still send the entire result
+    // to the client, but you will need to call different methods
+    // of ComputeService first, with the separate values and formulas
+    // TODO: Check `result` and get just the `values`, not the
+    //       formulas. (We will handle the formulas later.)
+    //
+    // let values = "values" in result ? result.values : result;
+    // TODO: Before sending the results back to the client, you
+    //       need to have ComputeService recompute any formulas
+    //       which depend on these changed values. The `updateValues`
+    //       method in ComputeService does all the dependency
+    //       checking, but you need to pass it the set of values
+    //       from the patch. `updateValues` returns all
+    //       values of formulas that were recalculated. Merge
+    //       the recalculated values into `values`.
+    // TODO: Now check for formulas, and if there are any,
+    //       call `updateFormulas` as you did in the GET
+    //       endpoints above. This will return still more
+    //       updated values, which you will also need to merge
+    //       into values.
+    //
+    // let formulas = "formulas" in result ? result.formulas : undefined;
+    //
+    // if ( formulas ) {
+    //    const { formulas } = results;
+    //    /* call `updateFormulas` and merge the resulting
+    //       values into `values`
+    //    */
+    //    res.send({ formulas, values });
+    // } else {
+    //    res.send(values);
+    // }
   });
-  // ======== Assignment 3 ========
-  // TODO: Get the `id` parameter from the Request
-  //
-  // const id = ...
-  // TODO: Call the `updateSheetValues` service method
-  //       passing it the sparse data that was in the
-  //       body of the Request. You will need to convert
-  //       any SerializedValues (in JSON) into Values (in memory).
-  //       Save the result so we can check it later.
-  //
-  // const result = ...
-  // TODO: If there was an error (`result` is undefined)
-  //       send an error response. Otherwise, send the
-  //       `result` object as JSON in the body of the reponse
-  // ======== Assignment 6 ========
-  // If the updateSheetValues finds any formulas in the patch,
-  // it separates the formulas from the values and returns an
-  // object of type:
-  //
-  //    { values: Sparse<Value>, formulas: Sparse<string> }
-  //
-  // When this happens, you will still send the entire result
-  // to the client, but you will need to call different methods
-  // of ComputeService first, with the separate values and formulas
-  // TODO: Check `result` and get just the `values`, not the
-  //       formulas. (We will handle the formulas later.)
-  //
-  // let values = "values" in result ? result.values : result;
-  // TODO: Before sending the results back to the client, you
-  //       need to have ComputeService recompute any formulas
-  //       which depend on these changed values. The `updateValues`
-  //       method in ComputeService does all the dependency
-  //       checking, but you need to pass it the set of values
-  //       from the patch. `updateValues` returns all
-  //       values of formulas that were recalculated. Merge
-  //       the recalculated values into `values`.
-  // TODO: Now check for formulas, and if there are any,
-  //       call `updateFormulas` as you did in the GET
-  //       endpoints above. This will return still more
-  //       updated values, which you will also need to merge
-  //       into values.
-  //
-  // let formulas = "formulas" in result ? result.formulas : undefined;
-  //
-  // if ( formulas ) {
-  //    const { formulas } = results;
-  //    /* call `updateFormulas` and merge the resulting
-  //       values into `values`
-  //    */
-  //    res.send({ formulas, values });
-  // } else {
-  //    res.send(values);
-  // }
 
   return router;
 }
