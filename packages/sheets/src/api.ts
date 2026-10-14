@@ -1,6 +1,12 @@
 import express, { Request, Response, Router } from "express";
 import { SheetService } from "sheet-svc";
-import { RCKey, SerializedValue, Sparse, Value, parseKey } from "@poly-sheets/types";
+import {
+  RCKey,
+  SerializedValue,
+  Sparse,
+  Value,
+  parseKey,
+} from "@poly-sheets/types";
 // TODO: [Assignment 6] add this import:
 //
 // import { ComputeService } from "compute-svc";
@@ -20,13 +26,16 @@ function createRouter(
   router.get("/sheets/:id", (req: Request, res: Response) => {
     // ======== Assignment 2 ========
 
-    //increment 3 change. reads optional row limit from url 
-    const limit = req.query.limit as string | undefined; 
+    //increment 3 change. reads optional row limit from url
+    const limit = req.query.limit as string | undefined;
 
     const id = req.params.id as string; //get spreadsheet Id from :id part of url
 
-    //increment 3 change. retrieves sheet with requested row limit, or all rows 
-    const sheet = svc.getSheetById(id, limit ===undefined ? undefined : parseInt(limit));
+    //increment 3 change. retrieves sheet with requested row limit, or all rows
+    const sheet = svc.getSheetById(
+      id,
+      limit === undefined ? undefined : parseInt(limit),
+    );
 
     // TODO: check the value of `sheet` to determine whether
     //       the `sheetSvc` found the data or not. If
@@ -61,10 +70,10 @@ function createRouter(
 
   router.get("/sheets/:id/cells", (req: Request, res: Response) => {
     // ======== Assignment 3 ========
-   const id = req.params.id as string; //gets spreadsheet id from url
+    const id = req.params.id as string; //gets spreadsheet id from url
 
     //reads optional starting row and row limit from url
-    const { start, limit} = req.query as {
+    const { start, limit } = req.query as {
       start?: string;
       limit?: string;
     };
@@ -77,7 +86,8 @@ function createRouter(
     //gets requested rows and range info from server
     const moreRows = svc.getCellsInRange(id, startRow, maxRows);
 
-    if (moreRows === undefined){ //sends http 404 if spreadhseet DNE
+    if (moreRows === undefined) {
+      //sends http 404 if spreadhseet DNE
       res.status(404).send(`no spreadsheet with ID of ${id}`);
     } else {
       res.send(moreRows); //returns requested rows and range info as JSON
@@ -102,7 +112,7 @@ function createRouter(
     }
 
     res.send(result);
-  });
+
     // ======== Assignment 3 ========
     // TODO: Get the `id` parameter from the Request
     //

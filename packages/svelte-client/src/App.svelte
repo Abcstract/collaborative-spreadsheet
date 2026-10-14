@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { newSheet, sparseKeyOf, Value } from "@poly-sheets/types";
+  import { newSheet, sparseKeyOf } from "@poly-sheets/types";
   import { wsHandleChange, wsSubscribeChanges } from "./ws-client.ts";
   import { type Connection } from "./websocket.ts";
   import Cell from "./Cell.svelte";
