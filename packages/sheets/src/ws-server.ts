@@ -23,11 +23,8 @@ function createServer(
         const patch = fromSerializedValues(msg[1]);
 
         // ======== Assignment 4 ========
-
-        // TODO: call the `updateSheetValues` function in `sheetSvc`
-        //       and save the result as `success`
-        //
-        const success = false; // <-- replace with your code
+        //updates the spreadsheet cells & saves results
+        const success = svc.updateSheetValues(sheetId, patch);
 
         if (success) {
           // ======== Assignment 6 ========
@@ -49,13 +46,11 @@ function createServer(
           // ======== Assignment 4 ========
 
           const patch = toSerializedValues(success);
-
-          // TODO: compose an `UPDATE_VALUES` message, using
-          //       `patch` as the payload object
-          //const message = []; // <- replace [] with your code
-
-          // TODO: uncomment
-          // sendMessage<ServerMessage>(message, source, ...peers);
+          
+          //creates a message containing the saves cell values 
+          const message: ServerMessage = ["UPDATE_VALUES", patch]
+          //sends update to the editing client & the other clients in this channel
+          sendMessage<ServerMessage>(message, source, ...peers);
         }
         break;
       }

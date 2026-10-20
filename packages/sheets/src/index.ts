@@ -14,12 +14,12 @@ import { InMemorySheetService } from "sheet-svc";
 import { readCSV } from "./csv.ts";
 import { viewSheet } from "./viewSheet.ts";
 
-import createRouter from "./api.ts"
+import createRouter from "./api.ts";
 
-// TODO: [Assignment 4] add these imports:
-//
-//   import websockets from "./websockets.ts"
-//   import wsServer from "./ws-server.ts";
+// TODO: [Assignment 4]
+import websockets from "./websockets.ts"; //adds websocket support
+
+import wsServer from "./ws-server.ts"; //creates servers message handler
 
 const port = process.env.PORT || 3000;
 const useSPA = !!process.env.STATIC;
@@ -43,10 +43,7 @@ const sheetService = new InMemorySheetService();
 //
 // const computeService = ...
 
-app.use(express.static(
-  staticDir,
-  useSPA ? { index: false } : {}
-));
+app.use(express.static(staticDir, useSPA ? { index: false } : {}));
 app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
 
 const router = createRouter(sheetService);
@@ -56,7 +53,7 @@ app.use("/api", router);
 if (useSPA) {
   // Explicitly send public/index.html for /, regardless of STATIC value
   app.get("/", (req: Request, res: Response) => {
-    res.sendFile("index.html", {root: publicDir});
+    res.sendFile("index.html", { root: publicDir });
   });
 
   // Send index.html in STATIC directory for any route starting with /app
@@ -64,7 +61,6 @@ if (useSPA) {
     res.sendFile("index.html", { root: staticDir });
   });
 }
-
 
 app.post("/app", (req: Request, res: Response) => {
   const { sheetName, nrows, ncols, template } = req.body;
@@ -81,7 +77,6 @@ app.post("/app", (req: Request, res: Response) => {
     //
     const stored = sheetService.addSheet(sheet);
     redirectToSheet(stored);
-
   } else {
     readCSV(template as string, templateDir)
       .then((sheet) => {
@@ -100,7 +95,7 @@ app.post("/app", (req: Request, res: Response) => {
   }
 
   function redirectToSheet(sheet: WithId<Sheet>) {
-    res.redirect(`/app/${sheet.id}`)
+    res.redirect(`/app/${sheet.id}`);
   }
 });
 
@@ -135,16 +130,13 @@ app.get("/app/:id", (req: Request, res: Response) => {
 
 // Start the server
 
-// TODO: [Assignment 4] Save the return value of `app.listen`
-//   in a variable called `server`. You will need this to
-//   set up websockets, below
-
-app.listen(port, () => {
-  const showServerLocMsg : string = 
-  `Server listening at port ${port} at IPv4 0.0.0.0`;
-  console.log( showServerLocMsg );  
+//saves http server so we can add websocket support.
+//app.listen() starts the server & returns its http server object.
+const server = app.listen(port, () => {
+  const showServerLocMsg: string = `Server listening at port ${port} at IPv4 0.0.0.0`;
+  console.log(showServerLocMsg);
 });
 
 // TODO: [Assignment 4] Enable websockets on the HTTP server
-//    by calling `websockets` with two inputs: (1) `server` (defined
-//    above) and (2) the result of calling `wsServer` on 'sheetService'.
+//server is the HTTP server we just saved. wsServer(sheetService) creates the message handler using the same spreadhseet data as API.
+websockets(server, wsServer(sheetService));
