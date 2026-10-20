@@ -132,9 +132,13 @@
       <tbody onchange={ (event: Event) => {
         // TODO: [Assignment 3] handle change events by calling `handleChange`
         //       (see the <script> at end of this file)
-        handleChange(event, sheetId, sheet).catch((err: Error) => {
-          error = err.message;
-        });
+        if (wsConnection) {
+          wsHandleChange(event, wsConnection, (ref, value) => {
+            if (typeof value !== "string") {
+              sheet.cells[ref.row][ref.column] = value;
+            }
+          });
+        }
 
         // TODO: [Assignment 4] if wsConnection is set, call `wshandleChange`
         //       instead of handleChange
