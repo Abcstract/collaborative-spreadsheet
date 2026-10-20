@@ -13,28 +13,31 @@ import { type Connection, createConnection, sendMessage } from "./websocket.ts";
 
 type OnChangeHandler = (ref: AbsoluteReference, valueOrFormula: Value | string ) => void
 
+
 export function wsHandleChange(
   event: Event,
   connection: Connection,
   onChange: OnChangeHandler
 ) {
-  // TODO: use the same code as in `handleChange` for all of these:
-  //
-  // const input = ...
-  // const value = ...
-  // const key = ...
-  // const ref = ...
-  // const patch: Sparse<Value> = ...;
+  const input = event.target as HTMLInputElement;
+  const value = Value.fromUserInput(input.value);
+  const key = input.name as RCKey;
+  const ref: AbsoluteReference = parseKey(key);
 
-  // TODO: set the modified cell's value to a PendingValue,
-  //       using the `onChange` callback.
+  const patch: Sparse<Value> = {
+    [key]: value,
+  } as Sparse<Value>;
 
-  // TODO: compose a `PATCH_CELL_DATA` message to send
-  //       to the server:
-  //
-  // const message: ClientMessage = ...
+  onChange(ref, new PendingValue(value));
 
-  // TODO: send the message using sendMessage()
+  const message: ClientMessage = [
+    "PATCH_CELL_DATA",
+    {
+      [key]: patch[key]!.toJSON(),
+    } as Sparse<SerializedValue>,
+  ];
+
+  sendMessage(connection, message);
 }
 
 
