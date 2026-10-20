@@ -11,13 +11,15 @@ import { IntrinsicValue, PendingValue, Value } from "@poly-sheets/types";
 import { parseKey } from "@poly-sheets/types";
 import { type Connection, createConnection, sendMessage } from "./websocket.ts";
 
-type OnChangeHandler = (ref: AbsoluteReference, valueOrFormula: Value | string ) => void
-
+type OnChangeHandler = (
+  ref: AbsoluteReference,
+  valueOrFormula: Value | string,
+) => void;
 
 export function wsHandleChange(
   event: Event,
   connection: Connection,
-  onChange: OnChangeHandler
+  onChange: OnChangeHandler,
 ) {
   const input = event.target as HTMLInputElement;
   const value = Value.fromUserInput(input.value);
@@ -40,41 +42,39 @@ export function wsHandleChange(
   sendMessage(connection, message);
 }
 
-
 export function wsSubscribeChanges(
   sheetId: string,
   nrows: number,
   ws: Connection | undefined,
   onConnect: (ws: Connection) => void,
-  onChange: OnChangeHandler
+  onChange: OnChangeHandler,
 ) {
   // TODO: compose a `SUBSCRIBE_ROWS` message to send
   //       to the server:
   //
-  // const message: ClientMessage = ...
+  const message: ClientMessage = ["SUBSCRIBE_ROWS", nrows];
 
   if (sheetId) {
     if (ws?.channel !== sheetId) {
-      createConnection<ServerMessage>(
-        sheetId,
-        (msg: ServerMessage) => wsHandleMessage(msg, onChange)
+      createConnection<ServerMessage>(sheetId, (msg: ServerMessage) =>
+        wsHandleMessage(msg, onChange),
       ).then((conn) => {
         // TODO: use the `sendMessage` function (imported above)
         //       to send the `message` on the connection `conn
-
+        sendMessage(conn, message);
         // TODO: invoke the callback function `onConnect`
         //       so that the connection gets saved in App.svelte
+        onConnect(conn);
       });
     } else {
       // TODO: use the `sendMessage` function (imported above)
       //       to send the `message` on the connection `ws`
+      sendMessage(ws, message);
     }
   }
 }
 
-
-
-function wsHandleMessage(msg: ServerMessage, onChange: OnChangeHandler ) {
+function wsHandleMessage(msg: ServerMessage, onChange: OnChangeHandler) {
   switch (msg[0]) {
     case "UPDATE_VALUES": {
       const patch = msg[1];
@@ -87,9 +87,9 @@ function wsHandleMessage(msg: ServerMessage, onChange: OnChangeHandler ) {
       entries.forEach(([key, value]) => {
         // TODO: Convert the key to a reference
         //
-        // const ref: AbsoluteReference = ...
-
+        const ref: AbsoluteReference = parseKey(key);
         // TODO: Use `onChange` to make the change to the sheet
+        onChange(ref, Value.fromJSON(value));
       });
 
       break;

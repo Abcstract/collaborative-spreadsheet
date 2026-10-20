@@ -81,6 +81,22 @@
   //              a string (representing a "formula") will be covered
   //              in a later increment.
 
+  $effect(() => {
+    wsSubscribeChanges(
+      sheetId,
+      rowsLoaded,
+      wsConnection,
+      (conn) => {
+        wsConnection = conn;
+      },
+      (ref, value) => {
+        if (value instanceof Value && sheet.cells[ref.row]) {
+          sheet.cells[ref.row][ref.column] = value;
+        }
+      }
+    );
+  });
+
   // ======== Assignment 6 =========
   //
   // TODO: You need to modify the 'onChange' callback function you defined
