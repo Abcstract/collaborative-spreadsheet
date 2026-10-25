@@ -48,53 +48,58 @@ db.exec(`
   `);
 
 const addSheet = db.prepare(`
-  -- TODO: write an INSERT statement that takes
-  --       (id, name, nrows) and inserts a row
-  --       into the sheets table
-  `);
+  INSERT INTO sheets (id, name, nrows)
+  VALUES (?, ?, ?)
+`);
 
 const addColumn = db.prepare(`
-  -- TODO: write an INSERT statement that takes
-  --       (sheet id, column #, column name) and
-  --       adds a rows to the columns table
+  INSERT INTO columns (id, "column", name)
+  VALUES (?, ?, ?)
 `);
 
 const selectSheet = db.prepare(`
-  -- TODO: write a SELECT statement that gets a
-  --       row from the sheets table, given an id
+  SELECT id, name, nrows
+  FROM sheets
+  WHERE id = ?
 `);
 
 const selectColumns = db.prepare(`
-  -- TODO: write a SELECT statement that gets all
-  --       columns numbers and names from the
-  --       columns table, given a sheet id.
-  --       Return the rows ordered by column #.
+  SELECT "column", name
+  FROM columns
+  WHERE id = ?
+  ORDER BY "column"
 `);
 
 const countColumns = db.prepare(`
-  -- TODO: write a SELECT statement that gets a
-  --       count of the number of columns in a sheet
+  SELECT COUNT(*) AS ncolumns
+  FROM columns
+  WHERE id = ?
 `);
 
 const selectOneValue = db.prepare(`
-  -- TODO: write a SELECT statement that
-  -- gets the strval and numval for the
-  -- cell at row, number in the sheet
-  `);
+  SELECT strval, numval
+  FROM cells
+  WHERE id = ?
+    AND "row" = ?
+    AND "column" = ?
+`);
 
 const selectValues = db.prepare(`
-  -- TODO: write a SELECT statement that gets all
-  --       cell values for a sheet, starting with
-  --       "start" row, and up to (not including)
-  --       "end" row
-  `);
+  SELECT "row", "column", strval, numval
+  FROM cells
+  WHERE id = ?
+    AND "row" >= ?
+    AND "row" < ?
+`);
 
 const updateValue = db.prepare(`
-  -- TODO: write a SQL statement which will insert a
-  --       new value or replace an existing value
-  --       at the given "row" and "column"
-  --       in a sheet's cell values
-  `);
+  INSERT INTO cells (id, "row", "column", strval, numval)
+  VALUES (?, ?, ?, ?, ?)
+  ON CONFLICT(id, "row", "column")
+  DO UPDATE SET
+    strval = excluded.strval,
+    numval = excluded.numval
+`);
 
 export class SQLiteSheetService implements SheetService {
   // Add a sheet to the collection, and assign an id
