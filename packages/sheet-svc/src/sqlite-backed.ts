@@ -108,19 +108,32 @@ export class SQLiteSheetService implements SheetService {
     const stored = { id, ...sheet };
 
     const createSheet: DBTransaction = new DBTransaction(db, () => {
-      // TODO: run the `addSheet` prepared statement to
-      //       add the sheet to the `sheets` table
-      // TODO: for each column name, run the `addColumn`
-      //       prepared statement
-      // TODO: for each cell (row x column), run the
-      //       `updateValue` prepared statement.
-      //
-      //       Do not store null values. Hint: use
-      //       Value.isEmpty() to check.
-      //
-      //       Use `Value.isNumber()` to determine whether
-      //       to set `numval` or `strval`. Only one should
-      //       be non-null.
+      //saves spreadsheet ID,name, and total # of rows
+      addSheet.run(id, sheet.name, sheet.nrows);
+
+      //goes through each column name and its position
+      sheet.columns.forEach((name, column) => {
+        //saves column under this spreadsheets ID/
+        addColumn.run(id, column, name);
+      });
+
+      //goes through each row od spreadsheet cells
+      sheet.cells.forEach((cells, row) => {
+        cells.forEach((value, column) => {
+          //goes thru each value and its column position
+          //skips empty cells bc they do not need database entry
+          if (value.isEmpty()) return;
+
+          //stores text here when value not number
+          const strval = !value.isNumber() ? value.toString() : null;
+
+          //stores number here, leaving other value field null
+          const numval = value.isNumber() ? value.toNumber() : null;
+
+          //saves the cell using prepared statements parameter order.
+          updateValue.run(id, row, column, strval, numval);
+        });
+      });
     });
 
     createSheet.run();
@@ -131,32 +144,21 @@ export class SQLiteSheetService implements SheetService {
   // Return the sheet from the collection with the given id.
   // A maximum of `maxRows` rows of data are included.
   getSheetById(id: string, maxRows?: number): Sheet | undefined {
-    // TODO: use the `selectSheet` prepared stmt to
-    //       query for the sheet by id. Consider using
-    //       'as' on the value returned by 'selectSheet'
-    //       in order to cast it to a type expression
-    //       encompassing either undefined OR a JS object
-    //       containing named/typed fields representing one
-    //       row of your 'sheets' SQL table.
-    //
-    //       Consider what the type of 'sheet' will be. It will
-    //       will be either 'undefined' or <X>--will that <X> be
-    //       a 'Sheet'?, Will <X> have every field that 'Sheet' does?
-    const sheet = undefined; // <- replace with your code
+    //finds spreadhseets saved info using its ID. If no matching spreadsheet exists, it returns undefined.
+    // The rest of the method adds the columns and cells to build the complete Sheet.
+    const sheet = selectSheet.get(id) as
+      | { id: string; name: string; nrows: number }
+      | undefined;
 
     if (!sheet) return undefined;
 
-    // TODO: use the `selectColumns` prepared stmt
-    //       to get all the column names for this sheet,
-    //       in order. Again, consider using 'as' on
-    //       the value returned by 'selectColumns'.
-    //
-    const columns: { name: string }[] = []; // <- replace with your code
+    //gets this spreadhseets column names in column order
+    const columns = selectColumns.all(id) as { name: string }[];
 
     const { rows } = this.getCellsInRange(id, 0, maxRows) || {};
 
     return {
-      ...(sheet as Sheet),
+      ...sheet,
       columns: columns.map((c: { name: string }) => c.name),
       cells: rows || [],
     };
@@ -169,31 +171,32 @@ export class SQLiteSheetService implements SheetService {
     startRow: number = 0,
     maxRows?: number,
   ): MoreRows | undefined {
-    // TODO: use the `selectSheet` prepared stmt to
-    //       query for the sheet by id. Again, think
-    //       about what 'sheet' will be (either undefined or some <X>
-    //       which may not be identical to 'Sheet').
-    //
-    const sheet = undefined; // <- replace with your code
+    //gets sheets saved information, or undefined if dne
+    const sheet = selectSheet.get(id) as
+      | { id: string; name: string; nrows: number }
+      | undefined;
 
     if (!sheet) return undefined;
 
-    // TODO: get the number of columns in the sheet
-    //       using the `countColumns` prepared statement
-    const { ncolumns } = { ncolumns: 0 }; // <- replace with your code
+    //coutns columns so each returned row has correct width
+    const { ncolumns } = countColumns.get(id) as { ncolumns: number };
 
+    //stops at requested row limit or the end of the spreadsheet
     const end =
-      typeof maxRows === "undefined"
-        ? (sheet as Sheet).nrows
-        : Math.min((sheet as Sheet).nrows, startRow + maxRows);
+      maxRows === undefined
+        ? sheet.nrows
+        : Math.min(sheet.nrows, startRow + maxRows);
     const rows: Value[][] = Array.from({ length: end - startRow }, () =>
       Array.from({ length: ncolumns }, () => new IntrinsicValue()),
     );
 
-    // TODO: get all the values from `startRow` up to
-    //       (but not including) `end`. Use the `selectValues`
-    //       query you prepared above
-    const values: any[] = []; // <- replace with your code
+    // gets stored cell values within the requested row change.
+    const values = selectValues.all(id, startRow, end) as {
+      row: number; //cells row in full spreadsheet
+      column: number; //cells column position
+      strval: string | null; //text value, if present
+      numval: number | null; //numeric value, if present
+    }[];
 
     values.forEach(({ row, column, strval, numval }) => {
       const v =
@@ -207,17 +210,17 @@ export class SQLiteSheetService implements SheetService {
       }
     });
 
-    return { rows, start: startRow, count: end - startRow };
+    return { rows, start: startRow, count: rows.length };
   }
 
   // Get one value from a sheet
   getCellValue(id: string, ref: AbsoluteReference): Value | undefined {
     const { row, column } = ref;
 
-    // TODO: use the `selectOneValue` prepared statement
-    //       to get the strval and numval of the cell
-    //
-    const value = { strval: null, numval: null }; // <- replace with your code
+  //gets the cells stored text or number using its sheet ID and position
+    const value = selectOneValue.get(id, row, column) as
+    | { strval: string | null; numval: number | null}
+    | undefined;
 
     if (typeof value === "undefined") return value;
     const { strval, numval } = value;
@@ -235,15 +238,20 @@ export class SQLiteSheetService implements SheetService {
     id: string,
     patch: Sparse<Value>,
   ): Sparse<Value> | undefined {
+    
+    //checks whether spreadsheet exists before changing its cells
+    const sheet = selectSheet.get(id);
+
+    //returns undefined so the API can report a missing spreadsheet
+    if (!sheet) return undefined;
+
     Object.entries(patch).forEach(([key, value]) => {
       const ref = parseKey(key as RCKey);
       const strval = !value.isNumber() ? value.toString() : null;
       const numval = value.isNumber() ? value.toNumber() : null;
 
-      // TODO: run the `updateValue` prepared stmt
-      //       to insert or update the cell value at
-      //       ref.row and ref.column. Use the converted
-      //       values `strval` and `numval` above
+      //inserts or updates cell using its position and converted value
+      updateValue.run(id, ref.row, ref.column, strval, numval);
     });
 
     return patch;
