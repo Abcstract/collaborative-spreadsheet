@@ -4,12 +4,12 @@ import fs from "node:fs/promises";
 import { Sheet, WithId, newSheet } from "@poly-sheets/types";
 
 //imports the service that stores spreadhseet data in SQLite
-import { SQLiteSheetService } from "sheet-svc"; 
-// TODO: [Assignment 6] Add `FormulaSheetService` to the
-//       above import from `sheet-svc`
+import {
+  FormulaSheetService,
+  SQLiteSheetService,
+} from "sheet-svc";
 
-// TODO [Assignment 6] import `DAGComputeService` from
-//       `compute-svc`
+import { DAGComputeService } from "compute-svc";
 
 import { readCSV } from "./csv.ts";
 import { viewSheet } from "./viewSheet.ts";
@@ -30,23 +30,16 @@ const templateDir = path.resolve(process.env.TEMPLATES || "public/templates");
 const app = express();
 
 //creates SQLite service used by botht he http api and webssockets
-const sheetService = new SQLiteSheetService();
+const sheetService = new FormulaSheetService(
+  new SQLiteSheetService(),
+);
 
-// TODO: [Assignment 6] redefine `sheetService` above
-//       by using `new FormulaSheetService`. This class
-//       requires that you pass the SQLiteSheetService
-//       to its constructor.
-
-// TODO: [Assignment 6] define `computeService` by using
-//       `new DAGComputeService`, and passing it
-//       the `sheetService` (above) to the constructor
-//
-// const computeService = ...
+const computeService = new DAGComputeService(sheetService);
 
 app.use(express.static(staticDir, useSPA ? { index: false } : {}));
 app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
 
-const router = createRouter(sheetService);
+const router = createRouter(sheetService, computeService);
 
 app.use("/api", router);
 
@@ -139,4 +132,4 @@ const server = app.listen(port, () => {
 
 // TODO: [Assignment 4] Enable websockets on the HTTP server
 //server is the HTTP server we just saved. wsServer(sheetService) creates the message handler using the same spreadhseet data as API.
-websockets(server, wsServer(sheetService));
+websockets(server, wsServer(sheetService, computeService));
