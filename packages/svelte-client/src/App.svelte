@@ -111,23 +111,21 @@
   //       the 'cells' array, but the 'formulas' sparse matrix (make sure your
   //       code handles the case where 'formulas' is still set to 'undefined'!)
   //
-  // TODO: define a $state variable to toggle the formulas
-  //       on and off. The initial value should be false
-  //
-  // let showFormulas = ...
+  let showFormulas = $state(false);
 
 </script>
 
 <main>
   <header>
     <h1>Poly-Sheets</h1>
-    <!--
-      TODO: [ Assignment 6 ] Add a labeled checkbox bound to the value of
-            `showFormulas`. Write an event handler so that
-            when a user changes the value, the `showFormulas`
-            variable is updated to the current state of the
-            checkbox.
-    -->
+    <label>
+      <input
+        type="checkbox"
+        checked={showFormulas}
+        onchange={(event) => { showFormulas = event.currentTarget.checked; }}
+      />
+      Show formulas
+    </label>
   </header>
   <section class="sheet">
     <table class="sticky">
@@ -145,7 +143,7 @@
                   {/each}
         </tr>
       </thead>
-      <tbody onchange={ (event: Event) => {
+      <tbody class={showFormulas ? "show-formulas" : "hide-formulas"} onchange={ (event: Event) => {
         // TODO: [Assignment 3] handle change events by calling `handleChange`
         //       (see the <script> at end of this file)
         if (wsConnection) {
@@ -159,10 +157,6 @@
         // TODO: [Assignment 4] if wsConnection is set, call `wshandleChange`
         //       instead of handleChange
 
-        // TODO: [Assignment 6] add a `class` attribute to the <tbody>
-        //       to control displaying formulas. Set class="hide-formulas"
-        //       if `showFormulas` is false, and class="show-formulas"
-        //       if `showFormulas` is true.
       }}>
         <!--
           TODO: [Assignment 6] add a formula= property to the
@@ -178,6 +172,9 @@
               {#each row as cell, c}
                 <Cell row={r} column={c}
                   value={sheet.cells[r][c]}
+                  formula={ sheet.formulas
+                    ? sheet.formulas[sparseKeyOf({row: r, column: c})]
+                    : "" }
                   />
               {/each}
             </tr>
@@ -276,6 +273,9 @@
         const cellValues = convertCellValues(moreRows.rows);
 
         sheet.cells.push(...cellValues);
+        if (moreRows.formulas) {
+          Object.assign(sheet.formulas, moreRows.formulas);
+        }
 
         return { ...moreRows, rows: cellValues };
       });
