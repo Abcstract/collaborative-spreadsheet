@@ -7,15 +7,13 @@ import {
   Value,
   parseKey,
 } from "@poly-sheets/types";
-// TODO: [Assignment 6] add this import:
-//
-// import { ComputeService } from "compute-svc";
+
+import { ComputeService } from "compute-svc";
 
 function createRouter(
   svc: SheetService,
-
-  // TODO: [Assignment 6] add a second parameter to createRouter(),
-  //       of type ComputeService
+  //recieves the compute service created in index.ts
+  computeService: ComputeService,
 ): Router {
   const router = Router();
 
@@ -37,24 +35,21 @@ function createRouter(
       limit === undefined ? undefined : parseInt(limit),
     );
 
-    // TODO: check the value of `sheet` to determine whether
-    //       the `sheetSvc` found the data or not. If
-    //       data was found, send it back to the client
-    //       _as JSON_, not rendered as an HTML document
-    //       like in Assignment 1. You don't need to manually
-    //       convert 'sheet' to JSON; res.send(sheet) will do
-    //       this for you!
-    //       If a sheet was not found associated with 'id',
-    //       then send back an explanatory error message along
-    //       with an appropriate HTTP return code.
+    //checks whether spreadsheet was found
     if (sheet) {
+      //checks whether sheet contains forumals to calculate
+      if (sheet.formulas) {
+        //calculates formulas and any formulas that depend on them
+        const values = computeService.updateFormulas(id, sheet.formulas);
+        //places the calculated values into cells being returned
+        updateCells(sheet.cells, values);
+      }
+      //sends sheet, including formulas and calculated values, as JSON.
       res.send(sheet);
     } else {
+      //reports that requested formulas and calculated values, as json.
       res.status(404).send(`no spreadsheet found with ID of ${id}`);
     }
-
-    // ======== Assignment 3 ========
-    //completed above: read limit before retrieving the sheet & pass it to getsheetbyid().
 
     // ======== Assignment 6 ========
 
@@ -90,7 +85,14 @@ function createRouter(
       //sends http 404 if spreadhseet DNE
       res.status(404).send(`no spreadsheet with ID of ${id}`);
     } else {
-      res.send(moreRows); //returns requested rows and range info as JSON
+      //checks for forumals in the requested rows
+      if (moreRows.formulas) {
+        //calculates the formulas and any dependent values
+        const values = computeService.updateFormulas(id, moreRows.formulas);
+        //updates returned cells using their starting row as the offset.
+        updateCells(moreRows.rows, values, moreRows.start);
+      }
+      res.send(moreRows); //sends requested rows, formulas, and range info as JSON
     }
   });
 
@@ -110,8 +112,26 @@ function createRouter(
       res.status(404).send(`no spreadsheet found with ID of ${id}`);
       return;
     }
+    //gets changed values, whether result also contains formulas or not.
+    let values = "values" in result ? result.values : result;
+    //recalculates forumals that depend on changed values
+    const recalculated = computeService.updateValues(id, values);
+    ///combines original changes with the recalculated values
+    values = { ...values, ...recalculated };
+    //gets any formulas included in update
+    const formulas = "formulas" in result ? result.formulas : undefined;
 
-    res.send(result);
+    //handles updates that include formulas
+    if (formulas) {
+      //calculates updated formulas and any formulas depending on them
+      const computed = computeService.updateFormulas(id, formulas);
+      //adds calculated results to the values being returned
+      values = { ...values, ...computed };
+      //sends both formulas and updated values
+      res.send({ formulas, values });
+    } else {
+      res.send(values); //sends updated values when no formulas were included
+    }
 
     // ======== Assignment 3 ========
     // TODO: Get the `id` parameter from the Request

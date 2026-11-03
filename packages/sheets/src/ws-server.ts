@@ -1,16 +1,12 @@
 import { ClientMessage, SerializedValue, ServerMessage, Sparse, Value } from "@poly-sheets/types";
 import { Connection, sendMessage } from "./websockets.ts";
 import { SheetService } from "sheet-svc";
-// TODO: [Assignment 6] Add this import:
-//
-// import { ComputeService } from "compute-svc";
+ import { ComputeService } from "compute-svc";
 
 function createServer(
-  svc: SheetService
-
-  // ======== Assignment 6 ========
-  // TODO: add a second parameter of type ComputeService
-
+  svc: SheetService,
+//receives the computer service from index.ts
+  computeService: ComputeService,
 ) {
 
   const subscribedRows: WeakMap<Connection, number> = new WeakMap();
@@ -21,34 +17,38 @@ function createServer(
     switch (msg[0]) {
       case "PATCH_CELL_DATA": {
         const patch = fromSerializedValues(msg[1]);
+      
 
         // ======== Assignment 4 ========
         //updates the spreadsheet cells & saves results
         const success = svc.updateSheetValues(sheetId, patch);
 
         if (success) {
-          // ======== Assignment 6 ========
+          //gets changed values separately from any formulas
+          let values = "values" in success ? success.values : success;
+          //recalculates formulas that depend on the changed values
+          const recalculated = computeService.updateValues(sheetId, values);
+          //combines original changes with recalcuated values
+          values = { ...values, ...recalculated};
+          //gets any formulas included in update
+          const formulas = "formulas" in success ? success.formulas : undefined;
 
-          // TODO: Apply the same changes you made to the PATCH
-          //       endpoint in api.ts here. That is:
-          //
-          //    1. Check whether `success` is an object with `values`
-          //       and `formulas`.
-          //    2. Call the ComputeService's `updateValues`
-          //       with the values
-          //    3. Call the ComupteService's `updateFormulas`
-          //       with the formulas
-          //    4. Merge all the changed values into one Sparse<Value>
-
-          // TODO: If the patch included any formulas compose
-          //       an `UPDATE_FORMULAS` message and send it.
-
-          // ======== Assignment 4 ========
-
-          const patch = toSerializedValues(success);
+          //handles updates that include formulas
+          if (formulas){
+            //calculates changed formulas and any dependent formulas
+            const computed = computeService.updateFormulas(sheetId, formulas);
+            //adds calculated results to the values being sent
+            values = { ...values, ...computed};
+            //creates a message containing the changed formulas
+            const formulaMessage: ServerMessage = ["UPDATE_FORMULAS", formulas];
+            //sends formulas to editing client and other clients
+            sendMessage<ServerMessage>(formulaMessage, source, ...peers);
+          }
+          //converts the combined values into their json representation
+          const patch = toSerializedValues(values);
+          //creates a message containing all updated cell values.
+          const message: ServerMessage = ["UPDATE_VALUES", patch];
           
-          //creates a message containing the saves cell values 
-          const message: ServerMessage = ["UPDATE_VALUES", patch]
           //sends update to the editing client & the other clients in this channel
           sendMessage<ServerMessage>(message, source, ...peers);
         }
