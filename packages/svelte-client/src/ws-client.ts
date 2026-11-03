@@ -95,10 +95,17 @@ function wsHandleMessage(msg: ServerMessage, onChange: OnChangeHandler) {
       break;
     }
     case "UPDATE_FORMULAS": {
-      // ======== Assignment 6 ========
-      //
-      // TODO: For each key in patch, call onChange with
-      //       a reference and the formula.
+      //gets the changed formulas from message
+      const patch = msg[1];
+      //converts the patch into entries containing cell keys and formula strings
+      const entries = Object.entries(patch) as [RCKey, string][];
+      //applies each formula change
+      entries.forEach(([key, formula]) => {
+        //converts the cell key into row and column reference
+        const ref: AbsoluteReference = parseKey(key);
+
+        onChange(ref, formula);
+      });
 
       break;
     }
