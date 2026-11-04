@@ -90,7 +90,10 @@
         wsConnection = conn;
       },
       (ref, value) => {
-        if (value instanceof Value && sheet.cells[ref.row]) {
+        if (typeof value === "string") {
+          sheet.formulas ??= {};
+          sheet.formulas[sparseKeyOf(ref)] = value;
+        } else if (value instanceof Value && sheet.cells[ref.row]) {
           sheet.cells[ref.row][ref.column] = value;
         }
       }
@@ -98,18 +101,6 @@
   });
 
   // ======== Assignment 6 =========
-  //
-  // TODO: You need to modify the 'onChange' callback function you defined
-  //       just above this line, back during Assignment 4. Right now, this
-  //       callback function takes an AbsoluteRef and a second argument that
-  //       can be either a Value or a string. You've already handled the
-  //       Value case, which represents when the user is trying to change
-  //       the value stored in a certain cell of the spreadsheet. Now add
-  //       the code to handle the case where the second argument is a string,
-  //       representing a situation where the user is trying to edit the _formula_
-  //       being stored at a specific cell. This will involve modifying not the
-  //       the 'cells' array, but the 'formulas' sparse matrix (make sure your
-  //       code handles the case where 'formulas' is still set to 'undefined'!)
   //
   let showFormulas = $state(false);
 
