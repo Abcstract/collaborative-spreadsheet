@@ -4,24 +4,34 @@ import fs from "node:fs/promises";
 import { Sheet, WithId, newSheet } from "@poly-sheets/types";
 
 //imports the service that stores spreadhseet data in SQLite
-import {
-  FormulaSheetService,
-  SQLiteSheetService,
-} from "sheet-svc";
+import { FormulaSheetService, SQLiteSheetService } from "sheet-svc";
 
 import { DAGComputeService } from "compute-svc";
+
+// TODO [Assignment 7] remove (or comment out)
+//      the services imports above
+//      (the ones added in Assignments 5 & 6)
 
 import { readCSV } from "./csv.ts";
 import { viewSheet } from "./viewSheet.ts";
 
 import createRouter from "./api.ts";
 
-// TODO: [Assignment 4]
-import websockets from "./websockets.ts"; //adds websocket support
+// TODO: [Assignment 7] Replace the router import
+// with the API proxy during Step 4.
+//
+// import apiProxy from "./proxy.ts";
 
-import wsServer from "./ws-server.ts"; //creates servers message handler
+// WebSocket imports from previous assignments
+import websockets from "./websockets.ts";
+import wsServer from "./ws-server.ts";
 
 const port = process.env.PORT || 3000;
+
+const host = process.env.APP_IP || "0.0.0.0";
+const computeHost = process.env.COMPUTE_IP || host;
+const computePort = process.env.COMPUTE_PORT || "3002";
+
 const useSPA = !!process.env.STATIC;
 const publicDir = path.resolve("public");
 const staticDir = path.resolve(process.env.STATIC || "public");
@@ -30,11 +40,12 @@ const templateDir = path.resolve(process.env.TEMPLATES || "public/templates");
 const app = express();
 
 //creates SQLite service used by botht he http api and webssockets
-const sheetService = new FormulaSheetService(
-  new SQLiteSheetService(),
-);
+const sheetService = new FormulaSheetService(new SQLiteSheetService());
 
 const computeService = new DAGComputeService(sheetService);
+
+// TODO: [Assignment 7] remove or comment out the above
+//       definitions for sheetService and computeService
 
 app.use(express.static(staticDir, useSPA ? { index: false } : {}));
 app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
@@ -42,6 +53,11 @@ app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
 const router = createRouter(sheetService, computeService);
 
 app.use("/api", router);
+
+// TODO: [Assignment 7] Replace the above app.use with the following
+//       line to proxy those to the compute service
+//
+// app.use("/api", apiProxy(computeHost, parseInt(computePort)));
 
 if (useSPA) {
   // Explicitly send public/index.html for /, regardless of STATIC value
@@ -70,6 +86,10 @@ app.post("/app", (req: Request, res: Response) => {
     //
     const stored = sheetService.addSheet(sheet);
     redirectToSheet(stored);
+
+    // TODO: [Assignment 7] Remove the code above that stores
+    // the sheet locally. Instead, call:
+    // redirectToSheet(sheet);
   } else {
     readCSV(template as string, templateDir)
       .then((sheet) => {
@@ -77,6 +97,9 @@ app.post("/app", (req: Request, res: Response) => {
         //       as you did above
         const stored = sheetService.addSheet(sheet);
         redirectToSheet(stored);
+
+        // TODO: [Assignment 7] Replace the above code with:
+        // redirectToSheet(sheet);
       })
       .catch((err: Error) => {
         // TODO: [Assignment 1] an error occurred. Respond
@@ -89,8 +112,18 @@ app.post("/app", (req: Request, res: Response) => {
 
   function redirectToSheet(sheet: WithId<Sheet>) {
     res.redirect(`/app/${sheet.id}`);
+
+    // TODO: [Assignment 7]
+    // Change this function to accept Sheet instead of WithId<Sheet>.
+    // Use fetch() to POST the sheet to the Compute service
+    // at /api/sheets.
+    // Read the returned id and redirect to /app/:id.
   }
 });
+
+// Assignment 7: You can remove this route instead of updating
+//       it for the new services architecture. It hasn't been
+//       used since Assignment 1 (server-side rendering).
 
 app.get("/app/:id", (req: Request, res: Response) => {
   //        ==== Assignment 1 ===
@@ -131,5 +164,10 @@ const server = app.listen(port, () => {
 });
 
 // TODO: [Assignment 4] Enable websockets on the HTTP server
-//server is the HTTP server we just saved. wsServer(sheetService) creates the message handler using the same spreadhseet data as API.
+// WebSocket server from Increment 6
 websockets(server, wsServer(sheetService, computeService));
+
+// TODO: [Assignment 7]
+// Update wsServer to use the Compute Host's IP and port
+// instead of sheetService and computeService.
+// See ws-server.ts for the required changes.
