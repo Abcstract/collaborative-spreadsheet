@@ -41,83 +41,66 @@ export class SheetCache extends InMemorySheetService {
   // REST).
 
   async addSheetRemote(sheet: Sheet): Promise<WithId<Sheet>> {
-
-    // TODO: Define the following variables, used in the `fetch`
-    //       call below. The fetch should make the appropriate
-    //       REST request to create a sheet in the remote storage
-    //       service.
-
-    const url = "";  // <- replace with the correct url
-    const method = ""; // <- replace with the correct method
+    const url = this.baseUrl;
+    const method = "POST";
     const headers = {
-      // add the correct headers
+      "Content-Type": "application/json",
     };
-    const body = ""; // <- replace with the correct body
+    const body = JSON.stringify(sheet);
 
     return fetch(url, { method, headers, body })
       .then((res) => {
-        // TODO: check the status and (if successful)
-        //       return the JSON body
+        if (!res.ok) {
+          throw new Error(`Storage request failed: ${res.status}`);
+        }
+
+        return res.json();
       })
       .then((json: object) => {
-
         const { cells, id } = json as {
           cells: SerializedValue[][];
           id: string;
         };
 
         const sheet: WithId<Sheet> = {
-          // TODO: convert the JSON response body into a
-          //       proper sheet. You need to convert all
-          //       SerializedValues in `json.cells` to Values
-          //       (required by `interface Sheet`). See
-          //       the helper function below.
+          ...(json as WithId<Sheet>),
+          id,
+          cells: convertCellValues(cells),
         };
 
-        // TODO: Store the resulting sheet in the
-        //   cache, using `this.loadCache` (see above).
-        //
-        // this.loadCache(...)
+        this.loadCache(id, sheet);
 
         // return the sheet to resolve the Promise
         return sheet;
-      })
+      });
   }
 
   async getSheetByIdRemote(id: string): Promise<Sheet> {
+    const cached = this.storedSheets[id];
 
-    // TODO: check whether the sheet is in the cache.
-    //       You can do this synchronously. If it is
-    //       cached, return an already-resolved Promise.
-    //
-    // const cached = ...; // get the sheet
-    // if (cached) return Promise.resolve(cached);
+    if (cached) {
+      return Promise.resolve(cached);
+    }
 
-    // TODO: Set up the REST request to get the sheet from
-    //       the remote storage service.
-
-    const url = "";  // replace with correct URL
+    const url = `${this.baseUrl}/${id}`;
 
     return fetch(url)
       .then((res) => {
-        // TODO: check status and (if successful)
-        //   return the json body
+        if (!res.ok) {
+          throw new Error(`Storage request failed: ${res.status}`);
+        }
+
+        return res.json();
       })
       .then((json: unknown) => {
         const { cells } = json as { cells: SerializedValue[][] };
 
-        const sheet = {
-           // TODO: convert the JSON response body into a
-           //       proper sheet. You need to convert all
-           //       SerializedValues in `json.cells` to Values
-           //       (required by `interface Sheet`). See
-           //       the helper function below.
+        const sheet: Sheet = {
+          ...(json as Sheet),
+          cells: convertCellValues(cells),
         };
 
-        // TODO: Store the resulting sheet in the
-        //   cache, using `this.loadCache` (see above).
-        //
-        // this.loadCache(...)
+        this.loadCache(id, sheet);
 
         // return the sheet to resolve the Promise
         return sheet;
@@ -137,81 +120,69 @@ export class SheetCache extends InMemorySheetService {
     // `await` the result.
     const sheet = await this.getSheetByIdRemote(id);
 
-    // TODO: Set up the REST request to make the updates
-    //   on the remote storage service.
-
-    const url = ""; // <- replace with the correct URL
-    const method = ""; // <- replace with the correct method
+    const url = `${this.baseUrl}/${id}/cells`;
+    const method = "PATCH";
     const headers = {
-      // add the correct headers
+      "Content-Type": "application/json",
     };
-    const body = ""; // <- replace with the correct body
+    const body = JSON.stringify(patch);
 
     return fetch(url, { method, headers, body })
       .then((res) => {
-        //check status and return the json body
+        if (!res.ok) {
+          throw new Error(`Storage request failed: ${res.status}`);
+        }
+
+        return res.json();
       })
       .then((json: object) => {
         const changes = json as Sparse<SerializedValue> |
         { values: Sparse<SerializedValue>, formulas: Sparse<string> };
+
+        const hasFormulas = "formulas" in changes;
+
         let serializedValues: Sparse<SerializedValue> =
-          "values" in changes ? changes.values : changes;
+          hasFormulas ? changes.values : changes;
+
         const formulas: Sparse<string> =
-          "formulas" in changes ? changes.formulas : {};
+          hasFormulas ? changes.formulas : {};
 
-        // TODO: Convert each SerializedValue in serializedValues
-        //   to a Value, which is a Sparse<Value>
+        const values: Sparse<Value> = {};
 
-        const values: Sparse<Value> = {}; // <- replace with your code
+        Object.entries(serializedValues).forEach(([key, value]) => {
+          values[key as RCKey] = Value.fromJSON(value);
+        });
 
-        // TODO: Keep the cached sheet in sync with changes made
-        //       on the remote. Use the `SheetService` interface on
-        //       `this` to update the cache with `values`
-        //
-        // this. ... ; // call a method on SheetService
-
-        // Now we will address the formulas in the cache. This is
-        // trickier because of the interactions between formulas
-        // and values ... the remote storage service does not
-        // persist values computed by the compute service from
-        // formulas. There are three cases to consider:
-        //
-        // 1. a cell's formula was updated
-        // 2. a cell which had a value now has a formula
-        // 3. a cell which had a formula now has a value
-        //
-        // `SheetService` does not provide an interface for
-        // updating `formulas`. (Maybe it should.)  But we
-        // can directly mutate the `sheet.formulas` object.
+        this.updateSheetValues(id, values);
 
         // Add any new formulas to cache
         if (Object.keys(formulas).length > 0) {
           if (!sheet.formulas) sheet.formulas = {} as Sparse<string>;
-          // TODO: add each of the formulas to `sheet.formulas`. You
-          //       may do this by looping through all entries
-          //       in `formulas`. Or, for a quick way, look up the
-          //       JS function `Object.assign()`
+
+          Object.assign(sheet.formulas, formulas);
         }
 
         // Remove formulas which have changed to values
         Object.keys(values).forEach((key) => {
-          if (sheet.formulas && key as RCKey in sheet.formulas) {
-            // TODO: remove the entry for `key` in `sheet.formulas`
-          });
+          const cellKey = key as RCKey;
+
+          if (sheet.formulas && cellKey in sheet.formulas) {
+            delete sheet.formulas[cellKey];
+          }
+        });
 
         // A Sparse<Value> with all cells that have formulas:
-        const pendingValues: Sparse<Value> = Object.fromEntries( Object.keys(formulas)
-          .map((key) => [key, new PendingValue()]) );
+        const pendingValues: Sparse<Value> = Object.fromEntries(
+          Object.keys(formulas)
+            .map((key) => [key, new PendingValue()])
+        );
 
-        // A Sparse<Value> with all cells that have f
+        // A Sparse<Value> with all cells that have formulas
 
-        // TODO: Update the cached sheet with the values for cells
-        //       that are now pending calculation.
-        //
-        // this. ... ; // call a method on SheetService
+        this.updateSheetValues(id, pendingValues);
 
         // Resolve the promise with the new values and formulas
-        if ("formulas" in changes) {
+        if (hasFormulas) {
           return { values, formulas };
         } else {
           return values;
