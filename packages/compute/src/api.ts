@@ -2,16 +2,20 @@ import express, { Request, Response, Router } from "express";
 import { ComputeService } from "compute-svc";
 import { SheetCache } from "./sheet-cache";
 import {
-  SerializedValue, Sheet, Sparse,
-  Value, RCKey, WithId, parseKey,
-  MoreRows
+  SerializedValue,
+  Sheet,
+  Sparse,
+  Value,
+  RCKey,
+  WithId,
+  parseKey,
+  MoreRows,
 } from "@poly-sheets/types";
 
 export default function createRouter(
   compSvc: ComputeService,
-  sheetCache: SheetCache
+  sheetCache: SheetCache,
 ) {
-
   const router = Router();
 
   router.use(express.json({ limit: "1Mb" }));
@@ -40,12 +44,12 @@ export default function createRouter(
 
     console.log("POST /sheets");
 
-    sheetCache.addSheetRemote(sheet)
+    sheetCache
+      .addSheetRemote(sheet)
       .then((sheet) => {
-        // TODO: run the formulas and cache the results
-        //       by calling `updateComputedValues`
-
-        res.status(201).send(sheet)
+        // Calculate the sheet's formulas and store results in the cache
+        updateComputedValues(sheet.id, sheet.formulas);
+        res.status(201).send(sheet);
       })
       .catch((err: Error | string) => {
         console.log("Error: ", err);
@@ -61,16 +65,21 @@ export default function createRouter(
 
     console.log(`GET /sheets/${sheetId}`);
 
-    sheetCache.getSheetByIdRemote(sheetId)
+    sheetCache
+      .getSheetByIdRemote(sheetId)
       .then((fullSheet) => {
-        // TODO: Run all the formulas in the sheet by calling
-        //       `updateComputedValues`
-
+        // Calculate the sheet's formulas and cache the results
+        updateComputedValues(sheetId, fullSheet.formulas);
+        // Create a sheet using the data retrieved from the cache
         const sheet: Sheet = {
-          // TODO: copy the code from `InMemoryService` where you limit
-          //       the number of rows in the sheet before sending
-          //       it back.
-        }
+          ...fullSheet,
+
+          // Return only the requested number of rows, if a limit exists
+          cells:
+            maxRows === undefined
+              ? fullSheet.cells
+              : fullSheet.cells.slice(0, maxRows),
+        };
 
         res.send(sheet);
       })
@@ -87,18 +96,33 @@ export default function createRouter(
     const startRow = typeof start === "string" ? parseInt(start) : 0;
     const maxRows = typeof limit === "string" ? parseInt(limit) : undefined;
 
-    sheetCache.getSheetByIdRemote(sheetId)
+    sheetCache
+      .getSheetByIdRemote(sheetId)
       .then((sheet) => {
-        // TODO: Run all the formulas in the sheet by calling
-        //       `updateComputedValues`
+        // Calculate formulas and store updated values in the cache
+        updateComputedValues(sheetId, sheet.formulas);
 
-        // TODO: get the requested rows from the sheet. You previously
-        //   implemented this in InMemorySheetService
+        // Get the requested rows from the cached spreadsheet
+        const rows: Value[][] = sheet.cells.slice(
+          startRow,
+          maxRows === undefined ? undefined : startRow + maxRows,
+        );
 
-        const rows: Value[][] = [];  // <- your code here
+        // Get only the formulas belonging to the requested rows
+        const formulas = Object.fromEntries(
+          Object.entries(sheet.formulas ?? {}).filter(([key]) => {
+            const ref = parseKey(key as RCKey);
 
+            return ref.row >= startRow && ref.row < startRow + rows.length;
+          }),
+        ) as Sparse<string>;
+
+        // Return the rows and their formulas to the client
         res.send({
-          rows, start: startRow, count: rows.length
+          rows,
+          start: startRow,
+          count: rows.length,
+          formulas,
         });
       })
       .catch((err: Error | string) => {
@@ -114,34 +138,31 @@ export default function createRouter(
 
     console.log(`PATCH /sheets/${sheetId}/cells`, patch);
 
-    sheetCache.updateSheetValuesRemote(sheetId, patch)
+    sheetCache
+      .updateSheetValuesRemote(sheetId, patch)
       .then((changes) => {
         const values = "values" in changes ? changes.values : changes;
         const formulas = "formulas" in changes ? changes.formulas : {};
 
-        // TODO: use `compSvc.updateValues` to recalculate any formulas
-        //    that use the changed values. Refer to the sheets API where
-        //    you did this in Assignment 6
-        //
-        // const recalculated = ... your code
+        // Recalculate formulas affected by the changed cell values
+        const recalculated = compSvc.updateValues(sheetId, values);
 
-        // TODO: store recalculated values in the cache by using
-        //    the SheetService interface of sheetCache
+        // Store the recalculated values in the cache
+        sheetCache.updateSheetValues(sheetId, recalculated);
 
-        // TODO: Run any changed formulas by calling
-        //    `updateComputedValues`. It will return a Sparse<Value>
-        //    which you will need to build your result.
-        //
-        // const computed = ... your code
+        // Calculate changed formulas and cache their results
+        const computed = updateComputedValues(sheetId, formulas);
 
+        // Send all updated values and formulas back to the client
         res.send({
           values: {
             ...values,
-            // include all the values from `recalculated` and `computed` here
+            ...recalculated,
+            ...computed,
           },
-          formulas
+          formulas,
         });
-       })
+      })
       .catch((err: Error | string) => {
         console.log("Error:", err);
         if (err === "Not Found") res.status(404).send();
@@ -153,9 +174,8 @@ export default function createRouter(
 
   function updateComputedValues(
     id: string,
-    formulas?: Sparse<string>
-  ): Sparse<Value>
-  {
+    formulas?: Sparse<string>,
+  ): Sparse<Value> {
     if (!formulas) return {};
 
     const computed = compSvc.updateFormulas(id, formulas);
@@ -163,5 +183,4 @@ export default function createRouter(
 
     return computed;
   }
-
 }
