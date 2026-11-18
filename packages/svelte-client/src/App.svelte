@@ -124,7 +124,7 @@
         <tr>
                   <th>X</th>
                   {#each sheet.columns as column, index}
-                  <th>{index + 1}</th>
+                  <th>{index}</th>
                   {/each}
         </tr>
         <tr>
@@ -159,7 +159,7 @@
         -->
           {#each sheet.cells as row, r}
             <tr>
-              <th>{r + 1}</th>
+              <th>{r}</th>
               {#each row as cell, c}
                 <Cell row={r} column={c}
                   value={sheet.cells[r][c]}
