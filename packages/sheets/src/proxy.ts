@@ -30,43 +30,43 @@ function createProxy(targetHost: string, targetPort: number) {
   proxy.get("/sheets/:id", (req: Request, res: express.Response) => {
     fetchFromTarget(req)
       .then((res) => {
-          // TODO: check the status, and return res.json()
-          //
-          //     You may want to throw a ProxyError (see class below)
-          //     to make it easier to catch and forward the same error
-          //     code to the client.
+          if (!res.ok) {
+            throw new ProxyError(res.status);
+          }
+          return res.json();
       })
       .then((json) => res.send(json))
       .catch((err: Error) => {
         console.log(`Proxy error for ${req.originalUrl}:`, err);
-        // TODO: if there was an error, set res.status() appropriately
-        //       and send the response. If the response from
-          //       fetchFromTarget had an error status, use the same
-          //       code in the reply to your client
+        res.status(err instanceof ProxyError ? err.status : 500).send(err.message);
       });
   });
 
   proxy.get("/sheets/:id/cells", (req: Request, res: express.Response) => {
     return fetchFromTarget(req)
       .then((res) => {
-        // TODO: check the status, and return res.json()
+        if (!res.ok) {
+          throw new ProxyError(res.status);
+        }
+        return res.json();
       })
       .then((json) => res.send(json))
       .catch((err: Error) => {
-        // TODO: if there was an error, set res.status() appropriately
-        //       and send the response.
+        res.status(err instanceof ProxyError ? err.status : 500).send(err.message);
       });
   });
 
   proxy.patch("/sheets/:id/cells", (req: Request, res: express.Response) => {
     return fetchFromTarget(req)
       .then((res) => {
-        // TODO: check the status, and return res.json()
+        if (!res.ok) {
+          throw new ProxyError(res.status);
+        }
+        return res.json();
       })
       .then((json) => res.send(json))
       .catch((err: Error) => {
-        // TODO: if there was an error, set res.status() appropriately
-        //       and send the response.
+        res.status(err instanceof ProxyError ? err.status : 500).send(err.message);
       });
   });
 
