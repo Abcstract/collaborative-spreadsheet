@@ -27,11 +27,27 @@ import websockets from "./websockets.ts";
 import wsServer from "./ws-server.ts";
 import createProxy from "./proxy.ts";
 
-const port = process.env.PORT || 3000;
+// TODO: [Assignment 8] add this import:
+//
+//   import { LoadBalancer } from "./lb.ts";
 
+const port = process.env.PORT || 3000;
 const host = process.env.APP_IP || "0.0.0.0";
-const computeHost = process.env.COMPUTE_IP || host;
-const computePort = process.env.COMPUTE_PORT || "3002";
+
+// Get the IP:Port for both compute services from environment
+const computeHost1 = process.env.COMPUTE_IP_1 || "0.0.0.0";
+const computePort1 = parseInt(process.env.COMPUTE_PORT_1 || "3002");
+const computeHost2 = process.env.COMPUTE_IP_2 || "0.0.0.0";
+const computePort2 = parseInt(process.env.COMPUTE_PORT_2 || "3004");
+// Keep Increment 7 routing working until LoadBalancer is implemented.
+const computeHost = process.env.COMPUTE_IP || computeHost1;
+const computePort = process.env.COMPUTE_PORT || String(computePort1);
+
+// TODO: [Assignment 8] Create a load balancer for the two
+//     compute hosts. See lb.ts for the format of the
+//     configuration object.
+//
+// const computeLB = new LoadBalancer(...);
 
 const useSPA = !!process.env.STATIC;
 const publicDir = path.resolve("public");
@@ -52,6 +68,9 @@ app.use(express.static(staticDir, useSPA ? { index: false } : {}));
 app.use(express.urlencoded()); // for parsing application/x-www-form-urlencoded
 
 app.use("/api", createProxy(computeHost, parseInt(computePort)));
+
+// TODO: [Assignment 8] Replace the arguments to `apiProxy` in the
+//       previous line, to pass it the LoadBalancer created above.
 
 if (useSPA) {
   // Explicitly send public/index.html for /, regardless of STATIC value
@@ -92,6 +111,7 @@ app.post("/app", (req: Request, res: Response) => {
 
   async function redirectToSheet(sheet: Sheet) {
     try {
+      // TODO: [Assignment 8] Choose the Compute server using LoadBalancer.
       const response = await fetch(
         `http://${computeHost}:${computePort}/api/sheets`,
         {
@@ -157,5 +177,6 @@ const server = app.listen(port, () => {
 });
 
 // TODO: [Assignment 4] Enable websockets on the HTTP server
-// WebSocket server from Increment 6
+// TODO: [Assignment 8] Pass LoadBalancer instead of host and port.
+// Keep Increment 7 WebSockets working until Step 1 is implemented.
 websockets(server, wsServer(computeHost, parseInt(computePort)));

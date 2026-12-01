@@ -1,8 +1,16 @@
 import {
-  PendingValue, RCKey,
-  SerializedValue, Sheet, Sparse, Value, WithId
+  PendingValue,
+  RCKey,
+  SerializedValue,
+  Sheet,
+  Sparse,
+  Value,
+  WithId,
 } from "@poly-sheets/types";
 import { InMemorySheetService } from "sheet-svc";
+
+// TODO: [Assignment 8] import CacheManager class
+import { CacheManager } from "./cache-manager.ts";
 
 // SheetCache is used to maintain cached sheets
 // in the memory of the compute service. The
@@ -14,20 +22,107 @@ import { InMemorySheetService } from "sheet-svc";
 // inherited through `InMemorySheetService`.
 
 export class SheetCache extends InMemorySheetService {
-
   // The URL of the sheets collection on the remote
   // storage service.
   baseUrl: string;
+
+  // TODO: [Assignment 8] uncomment here to declare a
+  //         CacheManager for the SheetCache
+  manager: CacheManager | null;
 
   constructor(host: string, port: number) {
     super();
     this.baseUrl = `http://${host}:${port}/api/sheets`;
   }
 
+  // add a CacheManager to an already constructed SheetCache
+  addManager(manager: CacheManager) {
+    this.manager = manager;
+  }
+
   // Loads the cache with a new sheet. Used to store
   // the responses from the remote storage service
   loadCache(id: string, sheet: Sheet) {
     this.storedSheets[id] = sheet;
+
+    // TODO: [Assignment 8] call `subscribeSheet` on
+    //        the cache manager (if not null)
+  }
+
+  // ======== Assignment 8 ========
+  //
+  // Whenever SheetCache is updated, we also need to notify
+  // the other SheetCaches in other compute instances that
+  // the value has changed. So you need to override the definition
+  // of `updateSheetValues` . Likewise, we will define
+  // `updateSheetFormulas` to make sure the formulas are updated
+  // in all caches.
+  //
+
+  updateSheetValues(
+    id: string,
+    patch: Sparse<Value>,
+  ): Sparse<Value> | undefined {
+    // TODO: [Assignment 8] call `updateRemoteValues`
+    //        on the cache manager (if not null).  This will make sure
+    //        all the other caches are in sync with this one
+    //
+    // this.manager...
+
+    return this.updateLocalValues(id, patch);
+  }
+
+  updateSheetFormulas(id: string, patch: Sparse<string>) {
+    // TODO: [Assignment 8] call `updateRemoteFormulas`
+    //        on the cache manager (if not null).  This will make sure
+    //        all the other caches are in sync with this one
+    //
+    // this.manager...
+
+    return this.updateLocalFormulas(id, patch);
+  }
+
+  // ======== Assignment 8 ========
+  //
+  // We are extending SheetService, and will soon override the
+  // definition of `updateSheetValues` to also send messages to
+  // the other caches. But we still need access to functions
+  // which only affect the local caches. So you will need to
+  // define two new methods. (We called these methods above)
+  //
+  // - updateLocalValues
+  // - updateLocalFormulas
+
+  updateLocalValues(
+    id: string,
+    values: Sparse<Value>,
+  ): Sparse<Value> | undefined {
+    // Update only this instance's cache.
+    return super.updateSheetValues(id, values);
+  }
+
+  updateLocalFormulas(id: string, formulas: Sparse<string>) {
+    const sheet = this.getSheetById(id);
+    if (sheet) {
+      if (!sheet.formulas) sheet.formulas = {};
+
+      // TODO: [Assignment 8] Add each of the formulas to
+      //        `sheets.formulas`. (Hint: you've written this
+      //        code already in `updatesheetValuesRemote` below.
+      //        Find that code and move it here.)
+    }
+
+    // TODO: [Assignment 8] create a Sparse<Value> with all cells
+    //        that now have formulas, setting the value to pending.
+    //        (Hint: find your code in `updateValuesRemote` and
+    //         move it here.)
+    const pendingValues: Sparse<Value> = {}; // <- your code here
+
+    // TODO: [Assignment 8] Call `this.updateLocalValues`
+    //        to set the values to pending where there are
+    //        new formulas, (Hint, again move the code from below.)
+
+    return formulas;
   }
 
   // ======== Assignment 7 ========
@@ -109,10 +204,9 @@ export class SheetCache extends InMemorySheetService {
 
   async updateSheetValuesRemote(
     id: string,
-    patch: Sparse<SerializedValue>
+    patch: Sparse<SerializedValue>,
   ): Promise<
-    Sparse<Value>
-    | { values: Sparse<Value>, formulas: Sparse<string>}
+    Sparse<Value> | { values: Sparse<Value>; formulas: Sparse<string> }
   > {
     // We can't cache partial sheets, so start by ensuring
     // the whole sheet is in the cache. Since that may
@@ -136,16 +230,17 @@ export class SheetCache extends InMemorySheetService {
         return res.json();
       })
       .then((json: object) => {
-        const changes = json as Sparse<SerializedValue> |
-        { values: Sparse<SerializedValue>, formulas: Sparse<string> };
+        const changes = json as
+          | Sparse<SerializedValue>
+          | { values: Sparse<SerializedValue>; formulas: Sparse<string> };
 
         const hasFormulas = "formulas" in changes;
 
-        let serializedValues: Sparse<SerializedValue> =
-          hasFormulas ? changes.values : changes;
+        let serializedValues: Sparse<SerializedValue> = hasFormulas
+          ? changes.values
+          : changes;
 
-        const formulas: Sparse<string> =
-          hasFormulas ? changes.formulas : {};
+        const formulas: Sparse<string> = hasFormulas ? changes.formulas : {};
 
         const values: Sparse<Value> = {};
 
@@ -155,10 +250,10 @@ export class SheetCache extends InMemorySheetService {
 
         this.updateSheetValues(id, values);
 
-        // Add any new formulas to cache
         if (Object.keys(formulas).length > 0) {
           if (!sheet.formulas) sheet.formulas = {} as Sparse<string>;
-
+          // TODO: [Assignment 8] Move formula updates into
+          // updateLocalFormulas and synchronize through CacheManager.
           Object.assign(sheet.formulas, formulas);
         }
 
@@ -171,15 +266,18 @@ export class SheetCache extends InMemorySheetService {
           }
         });
 
-        // A Sparse<Value> with all cells that have formulas:
+        // A Sparse<Value> with all cells that have formulas
         const pendingValues: Sparse<Value> = Object.fromEntries(
-          Object.keys(formulas)
-            .map((key) => [key, new PendingValue()])
+          Object.keys(formulas).map((key) => [key, new PendingValue()]),
         );
 
-        // A Sparse<Value> with all cells that have formulas
-
+        // TODO: [Assignment 8] Move pending-value updates into
+        // updateLocalFormulas when integrating CacheManager.
         this.updateSheetValues(id, pendingValues);
+
+        // TODO: [Assignment 8] Remove the above call and the definition of
+        //      `pendingValues` if you haven't already. They are now done in
+        //      `updateLocalFormulas`
 
         // Resolve the promise with the new values and formulas
         if (hasFormulas) {
@@ -191,12 +289,8 @@ export class SheetCache extends InMemorySheetService {
   }
 }
 
-
 // helper functions
 
 function convertCellValues(cells: SerializedValue[][]): Value[][] {
-  return cells.map(
-    (row) => row.map(
-      (v) => Value.fromJSON(v)
-    ));
+  return cells.map((row) => row.map((v) => Value.fromJSON(v)));
 }
