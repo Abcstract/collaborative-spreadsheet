@@ -6,11 +6,9 @@ import {
 } from "@poly-sheets/types";
 import { Connection, sendMessage } from "./websockets.ts";
 
-// TODO: [Assignment 8] Import LoadBalancer and use it instead of host and port.
-// import { LoadBalancer } from "./lb.ts";
+import { LoadBalancer } from "./lb.ts";
 
-// Keep the Increment 7 Compute connection until Step 1 is implemented.
-function createServer(host: string, port: number) {
+function createServer(lb: LoadBalancer) {
   const subscribedRows: WeakMap<Connection, number> = new WeakMap();
 
   return function handler(
@@ -20,11 +18,8 @@ function createServer(host: string, port: number) {
   ) {
     const sheetId = source.channel;
 
-    // ========= Assignment 8 ========
-    // TODO: get the host and port to use for the next request by calling
-    //        `lb.chooseTarget()`
-    //
-    // const {host, port} = ...
+    //choose next compute server using round-robin
+    const {host, port} = lb.chooseTarget()
 
     switch (msg[0]) {
       case "PATCH_CELL_DATA": {
