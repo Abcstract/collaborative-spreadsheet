@@ -1,4 +1,4 @@
-import net, { Socket } from "net";
+import { Socket } from "net";
 import { RCKey, SerializedValue, Sparse, Value } from "@poly-sheets/types";
 import { Client, MessageFromClient, MessageToClients } from "mqueue/client";
 import { SheetCache } from "./sheet-cache.ts";
@@ -64,18 +64,10 @@ export class CacheManager {
       case "UPDATE_VALUES": {
         const patch = rest[0] as Sparse<SerializedValue>;
 
-        // TODO: [Assignment 8] The message contains SerializedValues,
-        //       which need to be converted to Values. You've done this
-        //       several times before...
-        //
         const values: Sparse<Value> = {};
-        Object.entries(patch).forEach(([key, value]) => {
+        for (const [key, value] of Object.entries(patch)) {
           values[key as RCKey] = Value.fromJSON(value);
-        });
-
-        // TODO: [Assignment 8] Update the cell values
-        //        (in the local cache only!) using values from the patch
-        //
+        }
         this.sheetCache.updateLocalValues(sheetId, values);
 
         // the compute service has its own caching going on,
@@ -86,9 +78,6 @@ export class CacheManager {
       case "UPDATE_FORMULAS": {
         const patch = rest[0] as Sparse<string>;
 
-        // TODO: [Assignment 8] Update the formulas
-        //        (in the local cache only!) using strings from the patch
-        //
         this.sheetCache.updateLocalFormulas(sheetId, patch);
 
         // the compute service has its own caching going on,
@@ -108,11 +97,7 @@ export class CacheManager {
   // updateRemoteFormulas
   //
   updateRemoteValues(sheetId: string, patch: Sparse<Value>) {
-    const msg: MessageFromClient = [
-      "UPDATE_VALUES",
-      sheetId,
-      patch as unknown as Sparse<SerializedValue>,
-    ];
+    const msg: MessageFromClient = ["UPDATE_VALUES", sheetId, patch];
     this.client.sendMsg(JSON.stringify(msg));
   }
 
