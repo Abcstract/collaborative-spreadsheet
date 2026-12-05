@@ -22,8 +22,9 @@ test('can create blank spreadsheet', async ({ page }) => {
   await expect(cells).toBeVisible();
 
   const r0c0 = getInputCell(cells, 0, 0);
-  await r0c0.fill("Banana")
+  const banana : string = 'Banana';
+  await r0c0.fill(banana)
   await r0c0.press('Tab');
-  const value = await r0c0.inputValue()
-  expect(value).toBe("Banana");
+  await expect(r0c0).toHaveValue(banana); // should have 5s timeout
+
 });
